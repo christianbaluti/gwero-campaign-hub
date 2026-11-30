@@ -75,6 +75,23 @@ function amount(value?: string | null) {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
 }
 
+export function selectBidafToken(storedToken?: string | null, environmentToken?: string | null) {
+  return storedToken?.trim() || environmentToken?.trim() || null;
+}
+
+export function bidafRequestError(status: number, requestId?: string | null) {
+  const suffix = requestId ? ` Request ${requestId}.` : "";
+  if (status === 401)
+    return new Error(
+      `BidAF rejected the API token. Replace it in Settings → Integrations; the developer portal password is not the API token.${suffix}`,
+    );
+  if (status === 403)
+    return new Error(
+      `BidAF accepted the token but it does not have permission to read opportunities.${suffix}`,
+    );
+  return new Error(`BidAF request failed (${status}).${suffix}`);
+}
+
 export function bidafSourceNotes(item: BidafOpportunity) {
   return [
     "Imported automatically from BidAF.",
@@ -107,11 +124,14 @@ async function configuration() {
   const organisationId = (
     process.env["BIDAF_ORGANISATION_ID"] || settings["bidaf_organisation_id"]
   )?.trim();
-  let token = process.env["BIDAF_API_TOKEN"]?.trim();
-  if (!token) {
-    const { getSecret } = await import("./settings.server");
-    token = (await getSecret("bidaf_api_token"))?.trim();
-  }
+  const { getSecret } = await import("./settings.server");
+  // The value an administrator saves in Gwero OS must replace an old hosting
+  // environment value. Environment configuration remains the fallback for
+  // deployments that intentionally keep all secrets outside the database.
+  const token = selectBidafToken(
+    await getSecret("bidaf_api_token"),
+    process.env["BIDAF_API_TOKEN"],
+  );
   if (!organisationId || !token) return null;
   const { trustedServiceUrl } = await import("./service-url-security");
   const trustedOrigin = trustedServiceUrl(origin, {
@@ -155,10 +175,7 @@ async function request<T>(
       );
       continue;
     }
-    const requestId = response.headers.get("x-request-id");
-    throw new Error(
-      `BidAF request failed (${response.status}${requestId ? `, request ${requestId}` : ""}).`,
-    );
+    throw bidafRequestError(response.status, response.headers.get("x-request-id"));
   }
   throw new Error("BidAF request failed after retries.");
 }
