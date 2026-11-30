@@ -7,6 +7,7 @@ import {
   type BidafOpportunityKind,
 } from "./bidaf.server";
 import { getPool } from "./db.server";
+import { findOrganizationMatch } from "./organization-matching";
 
 export type BidafReviewStatus = "pending" | "added" | "archived";
 
@@ -278,13 +279,15 @@ async function clientForReview(
     );
     if (linked[0]) return linked[0].client_id;
   }
-  const [existing] = await connection.query<Array<RowDataPacket & { id: string }>>(
-    `SELECT id FROM clients WHERE LOWER(COALESCE(NULLIF(company, ''), name)) = LOWER(?)
-      ORDER BY created_at LIMIT 1`,
-    [row.buyer_name],
+  const [clients] = await connection.query<
+    Array<RowDataPacket & { id: string; name: string; company: string | null }>
+  >(
+    `SELECT id, name, company FROM clients
+      ORDER BY created_at`,
   );
-  const clientId = existing[0]?.id || randomUUID();
-  if (!existing[0]) {
+  const existing = findOrganizationMatch(row.buyer_name, clients);
+  const clientId = existing?.id || randomUUID();
+  if (!existing) {
     await connection.execute(
       `INSERT INTO clients (id, name, company, status, notes)
        VALUES (?, ?, ?, 'active', 'Created when a reviewed BidAF opportunity was accepted.')`,
