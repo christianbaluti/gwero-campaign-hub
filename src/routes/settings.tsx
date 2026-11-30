@@ -279,7 +279,7 @@ function IntegrationsTab({
       setForm((current) => ({ ...current, token: "" }));
       if (result.status === "completed") {
         toast.success(
-          `BidAF connected: ${result.created} added, ${result.updated} updated, ${result.seen} checked.`,
+          `BidAF connected: ${result.created} new review items, ${result.updated} updated, ${result.seen} checked.`,
         );
       } else {
         toast.success("BidAF settings saved. The hourly sync is already up to date.");
@@ -312,7 +312,8 @@ function IntegrationsTab({
             <div>
               <CardTitle>BidAF opportunity discovery</CardTitle>
               <CardDescription>
-                Import active opportunities hourly and route them into Bids, EOI, RFPs and RFQs.
+                Pull active opportunities into the BidAF discovery inbox for review before they
+                enter Bids, EOI, RFPs or RFQs.
               </CardDescription>
             </div>
             <Badge variant={configured ? "default" : "secondary"}>
@@ -363,7 +364,7 @@ function IntegrationsTab({
               }
               onClick={() => save.mutate()}
             >
-              {save.isPending ? "Connecting…" : "Save and sync BidAF"}
+              {save.isPending ? "Connecting…" : "Save and pull to review"}
             </Button>
           </CardContent>
         ) : null}

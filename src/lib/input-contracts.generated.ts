@@ -10,6 +10,10 @@ export const inputContracts = {
       },
     },
   },
+  addBidafReviewToOpportunities: {
+    kind: "object",
+    properties: { id: { contract: { kind: "string" }, optional: false } },
+  },
   addCampaignAudience: {
     kind: "object",
     properties: {
@@ -711,6 +715,38 @@ export const inputContracts = {
       prompt: { contract: { kind: "string" }, optional: false },
     },
   },
+  getBidafReviewItems: {
+    kind: "object",
+    properties: {
+      kind: {
+        contract: {
+          choices: [
+            { kind: "literal", values: ["all"] },
+            { kind: "literal", values: ["bid"] },
+            { kind: "literal", values: ["eoi"] },
+            { kind: "literal", values: ["rfp"] },
+            { kind: "literal", values: ["rfq"] },
+          ],
+          kind: "union",
+        },
+        optional: true,
+      },
+      page: { contract: { kind: "number" }, optional: true },
+      pageSize: { contract: { kind: "number" }, optional: true },
+      search: { contract: { kind: "string" }, optional: true },
+      status: {
+        contract: {
+          choices: [
+            { kind: "literal", values: ["added"] },
+            { kind: "literal", values: ["archived"] },
+            { kind: "literal", values: ["pending"] },
+          ],
+          kind: "union",
+        },
+        optional: true,
+      },
+    },
+  },
   getCampaignWorkspace: {
     kind: "object",
     properties: { campaignId: { contract: { kind: "string" }, optional: false } },
@@ -948,6 +984,10 @@ export const inputContracts = {
       notes: { contract: { kind: "string" }, optional: true },
       reference: { contract: { kind: "string" }, optional: true },
     },
+  },
+  removeBidafReviewItem: {
+    kind: "object",
+    properties: { id: { contract: { kind: "string" }, optional: false } },
   },
   removeCampaignRecipient: {
     kind: "object",
@@ -1508,6 +1548,40 @@ export const inputContracts = {
       mailboxId: { contract: { kind: "string" }, optional: false },
       prospectId: { contract: { kind: "string" }, optional: false },
       subject: { contract: { kind: "string" }, optional: false },
+    },
+  },
+  setBidafReviewArchived: {
+    kind: "object",
+    properties: {
+      archived: {
+        contract: {
+          choices: [
+            { kind: "literal", values: [false] },
+            { kind: "literal", values: [true] },
+          ],
+          kind: "union",
+        },
+        optional: false,
+      },
+      id: { contract: { kind: "string" }, optional: false },
+    },
+  },
+  setBidafReviewKind: {
+    kind: "object",
+    properties: {
+      id: { contract: { kind: "string" }, optional: false },
+      kind: {
+        contract: {
+          choices: [
+            { kind: "literal", values: ["bid"] },
+            { kind: "literal", values: ["eoi"] },
+            { kind: "literal", values: ["rfp"] },
+            { kind: "literal", values: ["rfq"] },
+          ],
+          kind: "union",
+        },
+        optional: false,
+      },
     },
   },
   setChecklistStatus: {

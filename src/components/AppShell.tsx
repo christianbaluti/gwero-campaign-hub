@@ -39,6 +39,7 @@ import {
   ChartNoAxesColumn,
   Layers3,
   Grid2X2,
+  Radar,
 } from "lucide-react";
 import { getPublicBranding } from "@/lib/settings.functions";
 import { mayAccessPage } from "@/lib/page-access";
@@ -94,6 +95,7 @@ const navGroups = [
     label: "Bids & tenders",
     icon: Gavel,
     items: [
+      nav("/bidaf-discovery", "BidAF discovery", Radar),
       nav("/bids", "Bid workspace", Gavel),
       nav("/prequalifications", "EOI / Prequalification", BadgeCheck),
       nav("/rfps", "RFPs", FileQuestion),

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountsRouteImport } from './routes/accounts'
 import { Route as AgreementsRouteImport } from './routes/agreements'
+import { Route as BidafDiscoveryRouteImport } from './routes/bidaf-discovery'
 import { Route as BidsRouteImport } from './routes/bids'
 import { Route as ClientsRouteImport } from './routes/clients'
 import { Route as CostSheetsRouteImport } from './routes/cost-sheets'
@@ -78,6 +79,11 @@ const AccountsRoute = AccountsRouteImport.update({
 const AgreementsRoute = AgreementsRouteImport.update({
   id: '/agreements',
   path: '/agreements',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BidafDiscoveryRoute = BidafDiscoveryRouteImport.update({
+  id: '/bidaf-discovery',
+  path: '/bidaf-discovery',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BidsRoute = BidsRouteImport.update({
@@ -349,6 +355,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
   '/agreements': typeof AgreementsRoute
+  '/bidaf-discovery': typeof BidafDiscoveryRoute
   '/bids': typeof BidsRouteWithChildren
   '/clients': typeof ClientsRouteWithChildren
   '/cost-sheets': typeof CostSheetsRouteWithChildren
@@ -406,6 +413,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
   '/agreements': typeof AgreementsRoute
+  '/bidaf-discovery': typeof BidafDiscoveryRoute
   '/bids': typeof BidsRouteWithChildren
   '/clients': typeof ClientsRouteWithChildren
   '/cost-sheets': typeof CostSheetsRouteWithChildren
@@ -464,6 +472,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
   '/agreements': typeof AgreementsRoute
+  '/bidaf-discovery': typeof BidafDiscoveryRoute
   '/bids': typeof BidsRouteWithChildren
   '/clients': typeof ClientsRouteWithChildren
   '/cost-sheets': typeof CostSheetsRouteWithChildren
@@ -523,6 +532,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accounts'
     | '/agreements'
+    | '/bidaf-discovery'
     | '/bids'
     | '/clients'
     | '/cost-sheets'
@@ -580,6 +590,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accounts'
     | '/agreements'
+    | '/bidaf-discovery'
     | '/bids'
     | '/clients'
     | '/cost-sheets'
@@ -637,6 +648,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accounts'
     | '/agreements'
+    | '/bidaf-discovery'
     | '/bids'
     | '/clients'
     | '/cost-sheets'
@@ -695,6 +707,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountsRoute: typeof AccountsRoute
   AgreementsRoute: typeof AgreementsRoute
+  BidafDiscoveryRoute: typeof BidafDiscoveryRoute
   BidsRoute: typeof BidsRouteWithChildren
   ClientsRoute: typeof ClientsRouteWithChildren
   CostSheetsRoute: typeof CostSheetsRouteWithChildren
@@ -761,6 +774,13 @@ declare module '@tanstack/react-router' {
       path: '/agreements'
       fullPath: '/agreements'
       preLoaderRoute: typeof AgreementsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bidaf-discovery': {
+      id: '/bidaf-discovery'
+      path: '/bidaf-discovery'
+      fullPath: '/bidaf-discovery'
+      preLoaderRoute: typeof BidafDiscoveryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bids': {
@@ -1234,6 +1254,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountsRoute: AccountsRoute,
   AgreementsRoute: AgreementsRoute,
+  BidafDiscoveryRoute: BidafDiscoveryRoute,
   BidsRoute: BidsRouteWithChildren,
   ClientsRoute: ClientsRouteWithChildren,
   CostSheetsRoute: CostSheetsRouteWithChildren,

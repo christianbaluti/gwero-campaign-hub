@@ -440,11 +440,12 @@ export async function runBidafOpportunitySync(force = false): Promise<SyncResult
 
     const opportunities = await fetchActiveOpportunities(config);
     seen = opportunities.length;
+    const { stageBidafOpportunity } = await import("./bidaf-review.server");
     for (const item of opportunities) {
       const connection = await lease.db.getConnection();
       try {
         await connection.beginTransaction();
-        const result = await syncOpportunity(connection, item);
+        const result = await stageBidafOpportunity(connection, item);
         if (result === "created") created += 1;
         if (result === "updated") updated += 1;
         await connection.commit();

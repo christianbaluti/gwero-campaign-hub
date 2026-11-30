@@ -4,6 +4,7 @@ export const pagePermissions: Readonly<Record<string, string>> = {
   campaigns: "campaigns.manage",
   inbox: "campaigns.manage",
   bids: "opportunities.manage",
+  "bidaf-discovery": "opportunities.manage",
   prequalifications: "opportunities.manage",
   rfps: "opportunities.manage",
   rfqs: "opportunities.manage",

@@ -6,9 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FileUp,
-  LoaderCircle,
   Plus,
-  RefreshCw,
   RotateCcw,
   Trash2,
 } from "lucide-react";
@@ -46,7 +44,6 @@ import {
   type OpportunityListResult,
   type OpportunityKind,
 } from "@/lib/opportunities.functions";
-import { triggerBidafOpportunitySync } from "@/lib/bidaf.functions";
 
 type RecordRow = Record<string, unknown>;
 type Attachment = { path: string; name: string; type: string; size: number };
@@ -191,22 +188,6 @@ export function OpportunityListPage({ kind }: { kind: OpportunityKind }) {
     },
     onError: (error: Error) => toast.error(error.message),
   });
-  const bidaf = useMutation({
-    mutationFn: () => triggerBidafOpportunitySync(),
-    onSuccess: (result) => {
-      for (const opportunityKind of ["bid", "eoi", "rfp", "rfq"])
-        void qc.invalidateQueries({ queryKey: ["opportunities", opportunityKind] });
-      if (result.status === "completed")
-        toast.success(
-          `BidAF checked: ${result.created} new, ${result.updated} updated, ${result.seen} active opportunities found.`,
-        );
-      else if (result.reason === "not_configured")
-        toast.error("Configure the BidAF connection in Settings first.");
-      else toast.info("A BidAF check is already running. The lists will update when it finishes.");
-    },
-    onError: (error: Error) => toast.error(error.message),
-  });
-
   const upload = async (selected: FileList | null) => {
     if (!selected?.length) return;
     setUploading(true);
@@ -260,14 +241,6 @@ export function OpportunityListPage({ kind }: { kind: OpportunityKind }) {
         >
           <Archive className="mr-2 size-4" />
           {archived ? "Viewing archive" : "Archive"}
-        </Button>
-        <Button variant="outline" onClick={() => bidaf.mutate()} disabled={bidaf.isPending}>
-          {bidaf.isPending ? (
-            <LoaderCircle className="mr-2 size-4 animate-spin" />
-          ) : (
-            <RefreshCw className="mr-2 size-4" />
-          )}
-          Check BidAF now
         </Button>
         <Button className="ml-auto" onClick={() => setOpen(true)}>
           <Plus className="mr-2 size-4" />
