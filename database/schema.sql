@@ -436,6 +436,41 @@ CREATE TABLE IF NOT EXISTS bidaf_opportunity_links (
 
 ALTER TABLE bidaf_opportunity_links ADD COLUMN IF NOT EXISTS is_suppressed BOOLEAN NOT NULL DEFAULT FALSE;
 
+CREATE TABLE IF NOT EXISTS bidaf_review_opportunities (
+  external_opportunity_id VARCHAR(120) PRIMARY KEY,
+  suggested_kind VARCHAR(20) NOT NULL,
+  selected_kind VARCHAR(20) NOT NULL,
+  review_status VARCHAR(20) NOT NULL DEFAULT 'pending',
+  title VARCHAR(255) NOT NULL,
+  reference VARCHAR(80) NULL,
+  buyer_external_id VARCHAR(120) NULL,
+  buyer_name VARCHAR(255) NULL,
+  procurement_type VARCHAR(255) NULL,
+  lifecycle VARCHAR(40) NULL,
+  published_at DATETIME(3) NULL,
+  closing_at DATETIME(3) NULL,
+  estimated_amount DECIMAL(18,2) NOT NULL DEFAULT 0,
+  currency VARCHAR(10) NOT NULL DEFAULT 'MWK',
+  source_url VARCHAR(1000) NULL,
+  summary TEXT NULL,
+  regions LONGTEXT NULL,
+  sectors LONGTEXT NULL,
+  external_version VARCHAR(128) NULL,
+  source_payload LONGTEXT NOT NULL,
+  local_kind VARCHAR(20) NULL,
+  local_opportunity_id CHAR(36) NULL,
+  first_seen_at DATETIME(3) NULL,
+  last_seen_at DATETIME(3) NULL,
+  last_synced_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  added_at DATETIME(3) NULL,
+  archived_at DATETIME(3) NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  KEY bidaf_review_status_kind (review_status, selected_kind, closing_at),
+  KEY bidaf_review_local (local_kind, local_opportunity_id),
+  KEY bidaf_review_synced (last_synced_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS currencies (
   id CHAR(36) PRIMARY KEY, code VARCHAR(10) NOT NULL, name VARCHAR(120) NOT NULL,
   symbol VARCHAR(12) NOT NULL, is_default BOOLEAN NOT NULL DEFAULT FALSE,

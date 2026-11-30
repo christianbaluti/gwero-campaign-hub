@@ -25,6 +25,7 @@ const requiredTables = [
   "portal_accounts",
   "bidaf_buyer_links",
   "bidaf_opportunity_links",
+  "bidaf_review_opportunities",
   "bidaf_sync_state",
   "cost_sheet_columns",
   "cost_sheet_supplier_quotes",
