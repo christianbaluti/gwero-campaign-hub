@@ -10,11 +10,14 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountsRouteImport } from './routes/accounts'
 import { Route as AgreementsRouteImport } from './routes/agreements'
+import { Route as BidafDiscoveryRouteImport } from './routes/bidaf-discovery'
 import { Route as BidsRouteImport } from './routes/bids'
 import { Route as ClientsRouteImport } from './routes/clients'
 import { Route as CostSheetsRouteImport } from './routes/cost-sheets'
 import { Route as DealsRouteImport } from './routes/deals'
+import { Route as DocumentToolsRouteImport } from './routes/document-tools'
 import { Route as DocumentsRouteImport } from './routes/documents'
 import { Route as FinanceRouteImport } from './routes/finance'
 import { Route as HrRouteImport } from './routes/hr'
@@ -31,6 +34,7 @@ import { Route as QuotationsRouteImport } from './routes/quotations'
 import { Route as RecruitmentRouteImport } from './routes/recruitment'
 import { Route as RfpsRouteImport } from './routes/rfps'
 import { Route as RfqsRouteImport } from './routes/rfqs'
+import { Route as SecureSharesRouteImport } from './routes/secure-shares'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TasksRouteImport } from './routes/tasks'
 import { Route as VendorsRouteImport } from './routes/vendors'
@@ -40,11 +44,14 @@ import { Route as CampaignsIndexRouteImport } from './routes/campaigns.index'
 import { Route as CampaignsIdRouteImport } from './routes/campaigns.$id'
 import { Route as ClientsIdRouteImport } from './routes/clients.$id'
 import { Route as CostSheetsIdRouteImport } from './routes/cost-sheets.$id'
+import { Route as MeetingsIndexRouteImport } from './routes/meetings.index'
+import { Route as MeetingsIdRouteImport } from './routes/meetings.$id'
 import { Route as PrequalificationsIdRouteImport } from './routes/prequalifications.$id'
 import { Route as ProspectsIdRouteImport } from './routes/prospects.$id'
 import { Route as QuotationsIdRouteImport } from './routes/quotations.$id'
 import { Route as RfpsIdRouteImport } from './routes/rfps.$id'
 import { Route as RfqsIdRouteImport } from './routes/rfqs.$id'
+import { Route as SSlugRouteImport } from './routes/s/$slug'
 import { Route as ApiAttachmentsUploadRouteImport } from './routes/api/attachments/upload'
 import { Route as ApiCronCampaignsRouteImport } from './routes/api/cron/campaigns'
 import { Route as ApiCronNotificationsRouteImport } from './routes/api/cron/notifications'
@@ -56,6 +63,7 @@ import { Route as ApiOauthMicrosoftCallbackRouteImport } from './routes/api/oaut
 import { Route as ApiOauthMicrosoftStartRouteImport } from './routes/api/oauth/microsoft/start'
 import { Route as ApiPublicTClickRouteImport } from './routes/api/public/t/click'
 import { Route as ApiPublicTOpenRouteImport } from './routes/api/public/t/open'
+import { Route as ApiSecureShareDocumentItemIdRouteImport } from './routes/api/secure-share/document/$itemId'
 import { Route as ProspectsIdContactsContactIdRouteImport } from './routes/prospects.$id.contacts.$contactId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -63,9 +71,19 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountsRoute = AccountsRouteImport.update({
+  id: '/accounts',
+  path: '/accounts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AgreementsRoute = AgreementsRouteImport.update({
   id: '/agreements',
   path: '/agreements',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BidafDiscoveryRoute = BidafDiscoveryRouteImport.update({
+  id: '/bidaf-discovery',
+  path: '/bidaf-discovery',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BidsRoute = BidsRouteImport.update({
@@ -86,6 +104,11 @@ const CostSheetsRoute = CostSheetsRouteImport.update({
 const DealsRoute = DealsRouteImport.update({
   id: '/deals',
   path: '/deals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocumentToolsRoute = DocumentToolsRouteImport.update({
+  id: '/document-tools',
+  path: '/document-tools',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DocumentsRoute = DocumentsRouteImport.update({
@@ -168,6 +191,11 @@ const RfqsRoute = RfqsRouteImport.update({
   path: '/rfqs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SecureSharesRoute = SecureSharesRouteImport.update({
+  id: '/secure-shares',
+  path: '/secure-shares',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -213,6 +241,16 @@ const CostSheetsIdRoute = CostSheetsIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => CostSheetsRoute,
 } as any)
+const MeetingsIndexRoute = MeetingsIndexRouteImport.update({
+  id: '/meetings/',
+  path: '/meetings/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeetingsIdRoute = MeetingsIdRouteImport.update({
+  id: '/meetings/$id',
+  path: '/meetings/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PrequalificationsIdRoute = PrequalificationsIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -237,6 +275,11 @@ const RfqsIdRoute = RfqsIdRouteImport.update({
   id: '/$id',
   path: '/$id',
   getParentRoute: () => RfqsRoute,
+} as any)
+const SSlugRoute = SSlugRouteImport.update({
+  id: '/s/$slug',
+  path: '/s/$slug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAttachmentsUploadRoute = ApiAttachmentsUploadRouteImport.update({
   id: '/api/attachments/upload',
@@ -295,6 +338,12 @@ const ApiPublicTOpenRoute = ApiPublicTOpenRouteImport.update({
   path: '/api/public/t/open',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSecureShareDocumentItemIdRoute =
+  ApiSecureShareDocumentItemIdRouteImport.update({
+    id: '/api/secure-share/document/$itemId',
+    path: '/api/secure-share/document/$itemId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ProspectsIdContactsContactIdRoute =
   ProspectsIdContactsContactIdRouteImport.update({
     id: '/contacts/$contactId',
@@ -304,11 +353,14 @@ const ProspectsIdContactsContactIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/accounts': typeof AccountsRoute
   '/agreements': typeof AgreementsRoute
+  '/bidaf-discovery': typeof BidafDiscoveryRoute
   '/bids': typeof BidsRouteWithChildren
   '/clients': typeof ClientsRouteWithChildren
   '/cost-sheets': typeof CostSheetsRouteWithChildren
   '/deals': typeof DealsRoute
+  '/document-tools': typeof DocumentToolsRoute
   '/documents': typeof DocumentsRoute
   '/finance': typeof FinanceRoute
   '/hr': typeof HrRoute
@@ -325,6 +377,7 @@ export interface FileRoutesByFullPath {
   '/recruitment': typeof RecruitmentRoute
   '/rfps': typeof RfpsRouteWithChildren
   '/rfqs': typeof RfqsRouteWithChildren
+  '/secure-shares': typeof SecureSharesRoute
   '/settings': typeof SettingsRoute
   '/tasks': typeof TasksRoute
   '/vendors': typeof VendorsRoute
@@ -333,12 +386,15 @@ export interface FileRoutesByFullPath {
   '/campaigns/$id': typeof CampaignsIdRoute
   '/clients/$id': typeof ClientsIdRoute
   '/cost-sheets/$id': typeof CostSheetsIdRoute
+  '/meetings/$id': typeof MeetingsIdRoute
   '/prequalifications/$id': typeof PrequalificationsIdRoute
   '/prospects/$id': typeof ProspectsIdRouteWithChildren
   '/quotations/$id': typeof QuotationsIdRoute
   '/rfps/$id': typeof RfpsIdRoute
   '/rfqs/$id': typeof RfqsIdRoute
+  '/s/$slug': typeof SSlugRoute
   '/campaigns/': typeof CampaignsIndexRoute
+  '/meetings/': typeof MeetingsIndexRoute
   '/api/attachments/upload': typeof ApiAttachmentsUploadRoute
   '/api/cron/campaigns': typeof ApiCronCampaignsRoute
   '/api/cron/notifications': typeof ApiCronNotificationsRoute
@@ -350,15 +406,19 @@ export interface FileRoutesByFullPath {
   '/api/oauth/microsoft/start': typeof ApiOauthMicrosoftStartRoute
   '/api/public/t/click': typeof ApiPublicTClickRoute
   '/api/public/t/open': typeof ApiPublicTOpenRoute
+  '/api/secure-share/document/$itemId': typeof ApiSecureShareDocumentItemIdRoute
   '/prospects/$id/contacts/$contactId': typeof ProspectsIdContactsContactIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/accounts': typeof AccountsRoute
   '/agreements': typeof AgreementsRoute
+  '/bidaf-discovery': typeof BidafDiscoveryRoute
   '/bids': typeof BidsRouteWithChildren
   '/clients': typeof ClientsRouteWithChildren
   '/cost-sheets': typeof CostSheetsRouteWithChildren
   '/deals': typeof DealsRoute
+  '/document-tools': typeof DocumentToolsRoute
   '/documents': typeof DocumentsRoute
   '/finance': typeof FinanceRoute
   '/hr': typeof HrRoute
@@ -375,6 +435,7 @@ export interface FileRoutesByTo {
   '/recruitment': typeof RecruitmentRoute
   '/rfps': typeof RfpsRouteWithChildren
   '/rfqs': typeof RfqsRouteWithChildren
+  '/secure-shares': typeof SecureSharesRoute
   '/settings': typeof SettingsRoute
   '/tasks': typeof TasksRoute
   '/vendors': typeof VendorsRoute
@@ -383,12 +444,15 @@ export interface FileRoutesByTo {
   '/campaigns/$id': typeof CampaignsIdRoute
   '/clients/$id': typeof ClientsIdRoute
   '/cost-sheets/$id': typeof CostSheetsIdRoute
+  '/meetings/$id': typeof MeetingsIdRoute
   '/prequalifications/$id': typeof PrequalificationsIdRoute
   '/prospects/$id': typeof ProspectsIdRouteWithChildren
   '/quotations/$id': typeof QuotationsIdRoute
   '/rfps/$id': typeof RfpsIdRoute
   '/rfqs/$id': typeof RfqsIdRoute
+  '/s/$slug': typeof SSlugRoute
   '/campaigns': typeof CampaignsIndexRoute
+  '/meetings': typeof MeetingsIndexRoute
   '/api/attachments/upload': typeof ApiAttachmentsUploadRoute
   '/api/cron/campaigns': typeof ApiCronCampaignsRoute
   '/api/cron/notifications': typeof ApiCronNotificationsRoute
@@ -400,16 +464,20 @@ export interface FileRoutesByTo {
   '/api/oauth/microsoft/start': typeof ApiOauthMicrosoftStartRoute
   '/api/public/t/click': typeof ApiPublicTClickRoute
   '/api/public/t/open': typeof ApiPublicTOpenRoute
+  '/api/secure-share/document/$itemId': typeof ApiSecureShareDocumentItemIdRoute
   '/prospects/$id/contacts/$contactId': typeof ProspectsIdContactsContactIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/accounts': typeof AccountsRoute
   '/agreements': typeof AgreementsRoute
+  '/bidaf-discovery': typeof BidafDiscoveryRoute
   '/bids': typeof BidsRouteWithChildren
   '/clients': typeof ClientsRouteWithChildren
   '/cost-sheets': typeof CostSheetsRouteWithChildren
   '/deals': typeof DealsRoute
+  '/document-tools': typeof DocumentToolsRoute
   '/documents': typeof DocumentsRoute
   '/finance': typeof FinanceRoute
   '/hr': typeof HrRoute
@@ -426,6 +494,7 @@ export interface FileRoutesById {
   '/recruitment': typeof RecruitmentRoute
   '/rfps': typeof RfpsRouteWithChildren
   '/rfqs': typeof RfqsRouteWithChildren
+  '/secure-shares': typeof SecureSharesRoute
   '/settings': typeof SettingsRoute
   '/tasks': typeof TasksRoute
   '/vendors': typeof VendorsRoute
@@ -434,12 +503,15 @@ export interface FileRoutesById {
   '/campaigns/$id': typeof CampaignsIdRoute
   '/clients/$id': typeof ClientsIdRoute
   '/cost-sheets/$id': typeof CostSheetsIdRoute
+  '/meetings/$id': typeof MeetingsIdRoute
   '/prequalifications/$id': typeof PrequalificationsIdRoute
   '/prospects/$id': typeof ProspectsIdRouteWithChildren
   '/quotations/$id': typeof QuotationsIdRoute
   '/rfps/$id': typeof RfpsIdRoute
   '/rfqs/$id': typeof RfqsIdRoute
+  '/s/$slug': typeof SSlugRoute
   '/campaigns/': typeof CampaignsIndexRoute
+  '/meetings/': typeof MeetingsIndexRoute
   '/api/attachments/upload': typeof ApiAttachmentsUploadRoute
   '/api/cron/campaigns': typeof ApiCronCampaignsRoute
   '/api/cron/notifications': typeof ApiCronNotificationsRoute
@@ -451,17 +523,21 @@ export interface FileRoutesById {
   '/api/oauth/microsoft/start': typeof ApiOauthMicrosoftStartRoute
   '/api/public/t/click': typeof ApiPublicTClickRoute
   '/api/public/t/open': typeof ApiPublicTOpenRoute
+  '/api/secure-share/document/$itemId': typeof ApiSecureShareDocumentItemIdRoute
   '/prospects/$id/contacts/$contactId': typeof ProspectsIdContactsContactIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/accounts'
     | '/agreements'
+    | '/bidaf-discovery'
     | '/bids'
     | '/clients'
     | '/cost-sheets'
     | '/deals'
+    | '/document-tools'
     | '/documents'
     | '/finance'
     | '/hr'
@@ -478,6 +554,7 @@ export interface FileRouteTypes {
     | '/recruitment'
     | '/rfps'
     | '/rfqs'
+    | '/secure-shares'
     | '/settings'
     | '/tasks'
     | '/vendors'
@@ -486,12 +563,15 @@ export interface FileRouteTypes {
     | '/campaigns/$id'
     | '/clients/$id'
     | '/cost-sheets/$id'
+    | '/meetings/$id'
     | '/prequalifications/$id'
     | '/prospects/$id'
     | '/quotations/$id'
     | '/rfps/$id'
     | '/rfqs/$id'
+    | '/s/$slug'
     | '/campaigns/'
+    | '/meetings/'
     | '/api/attachments/upload'
     | '/api/cron/campaigns'
     | '/api/cron/notifications'
@@ -503,15 +583,19 @@ export interface FileRouteTypes {
     | '/api/oauth/microsoft/start'
     | '/api/public/t/click'
     | '/api/public/t/open'
+    | '/api/secure-share/document/$itemId'
     | '/prospects/$id/contacts/$contactId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/accounts'
     | '/agreements'
+    | '/bidaf-discovery'
     | '/bids'
     | '/clients'
     | '/cost-sheets'
     | '/deals'
+    | '/document-tools'
     | '/documents'
     | '/finance'
     | '/hr'
@@ -528,6 +612,7 @@ export interface FileRouteTypes {
     | '/recruitment'
     | '/rfps'
     | '/rfqs'
+    | '/secure-shares'
     | '/settings'
     | '/tasks'
     | '/vendors'
@@ -536,12 +621,15 @@ export interface FileRouteTypes {
     | '/campaigns/$id'
     | '/clients/$id'
     | '/cost-sheets/$id'
+    | '/meetings/$id'
     | '/prequalifications/$id'
     | '/prospects/$id'
     | '/quotations/$id'
     | '/rfps/$id'
     | '/rfqs/$id'
+    | '/s/$slug'
     | '/campaigns'
+    | '/meetings'
     | '/api/attachments/upload'
     | '/api/cron/campaigns'
     | '/api/cron/notifications'
@@ -553,15 +641,19 @@ export interface FileRouteTypes {
     | '/api/oauth/microsoft/start'
     | '/api/public/t/click'
     | '/api/public/t/open'
+    | '/api/secure-share/document/$itemId'
     | '/prospects/$id/contacts/$contactId'
   id:
     | '__root__'
     | '/'
+    | '/accounts'
     | '/agreements'
+    | '/bidaf-discovery'
     | '/bids'
     | '/clients'
     | '/cost-sheets'
     | '/deals'
+    | '/document-tools'
     | '/documents'
     | '/finance'
     | '/hr'
@@ -578,6 +670,7 @@ export interface FileRouteTypes {
     | '/recruitment'
     | '/rfps'
     | '/rfqs'
+    | '/secure-shares'
     | '/settings'
     | '/tasks'
     | '/vendors'
@@ -586,12 +679,15 @@ export interface FileRouteTypes {
     | '/campaigns/$id'
     | '/clients/$id'
     | '/cost-sheets/$id'
+    | '/meetings/$id'
     | '/prequalifications/$id'
     | '/prospects/$id'
     | '/quotations/$id'
     | '/rfps/$id'
     | '/rfqs/$id'
+    | '/s/$slug'
     | '/campaigns/'
+    | '/meetings/'
     | '/api/attachments/upload'
     | '/api/cron/campaigns'
     | '/api/cron/notifications'
@@ -603,16 +699,20 @@ export interface FileRouteTypes {
     | '/api/oauth/microsoft/start'
     | '/api/public/t/click'
     | '/api/public/t/open'
+    | '/api/secure-share/document/$itemId'
     | '/prospects/$id/contacts/$contactId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccountsRoute: typeof AccountsRoute
   AgreementsRoute: typeof AgreementsRoute
+  BidafDiscoveryRoute: typeof BidafDiscoveryRoute
   BidsRoute: typeof BidsRouteWithChildren
   ClientsRoute: typeof ClientsRouteWithChildren
   CostSheetsRoute: typeof CostSheetsRouteWithChildren
   DealsRoute: typeof DealsRoute
+  DocumentToolsRoute: typeof DocumentToolsRoute
   DocumentsRoute: typeof DocumentsRoute
   FinanceRoute: typeof FinanceRoute
   HrRoute: typeof HrRoute
@@ -629,12 +729,16 @@ export interface RootRouteChildren {
   RecruitmentRoute: typeof RecruitmentRoute
   RfpsRoute: typeof RfpsRouteWithChildren
   RfqsRoute: typeof RfqsRouteWithChildren
+  SecureSharesRoute: typeof SecureSharesRoute
   SettingsRoute: typeof SettingsRoute
   TasksRoute: typeof TasksRoute
   VendorsRoute: typeof VendorsRoute
   ApiHealthRoute: typeof ApiHealthRoute
   CampaignsIdRoute: typeof CampaignsIdRoute
+  MeetingsIdRoute: typeof MeetingsIdRoute
+  SSlugRoute: typeof SSlugRoute
   CampaignsIndexRoute: typeof CampaignsIndexRoute
+  MeetingsIndexRoute: typeof MeetingsIndexRoute
   ApiAttachmentsUploadRoute: typeof ApiAttachmentsUploadRoute
   ApiCronCampaignsRoute: typeof ApiCronCampaignsRoute
   ApiCronNotificationsRoute: typeof ApiCronNotificationsRoute
@@ -646,6 +750,7 @@ export interface RootRouteChildren {
   ApiOauthMicrosoftStartRoute: typeof ApiOauthMicrosoftStartRoute
   ApiPublicTClickRoute: typeof ApiPublicTClickRoute
   ApiPublicTOpenRoute: typeof ApiPublicTOpenRoute
+  ApiSecureShareDocumentItemIdRoute: typeof ApiSecureShareDocumentItemIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -657,11 +762,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/accounts': {
+      id: '/accounts'
+      path: '/accounts'
+      fullPath: '/accounts'
+      preLoaderRoute: typeof AccountsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/agreements': {
       id: '/agreements'
       path: '/agreements'
       fullPath: '/agreements'
       preLoaderRoute: typeof AgreementsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bidaf-discovery': {
+      id: '/bidaf-discovery'
+      path: '/bidaf-discovery'
+      fullPath: '/bidaf-discovery'
+      preLoaderRoute: typeof BidafDiscoveryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bids': {
@@ -690,6 +809,13 @@ declare module '@tanstack/react-router' {
       path: '/deals'
       fullPath: '/deals'
       preLoaderRoute: typeof DealsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/document-tools': {
+      id: '/document-tools'
+      path: '/document-tools'
+      fullPath: '/document-tools'
+      preLoaderRoute: typeof DocumentToolsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/documents': {
@@ -804,6 +930,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RfqsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/secure-shares': {
+      id: '/secure-shares'
+      path: '/secure-shares'
+      fullPath: '/secure-shares'
+      preLoaderRoute: typeof SecureSharesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings': {
       id: '/settings'
       path: '/settings'
@@ -867,6 +1000,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CostSheetsIdRouteImport
       parentRoute: typeof CostSheetsRoute
     }
+    '/meetings/': {
+      id: '/meetings/'
+      path: '/meetings'
+      fullPath: '/meetings/'
+      preLoaderRoute: typeof MeetingsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/meetings/$id': {
+      id: '/meetings/$id'
+      path: '/meetings/$id'
+      fullPath: '/meetings/$id'
+      preLoaderRoute: typeof MeetingsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/prequalifications/$id': {
       id: '/prequalifications/$id'
       path: '/$id'
@@ -901,6 +1048,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/rfqs/$id'
       preLoaderRoute: typeof RfqsIdRouteImport
       parentRoute: typeof RfqsRoute
+    }
+    '/s/$slug': {
+      id: '/s/$slug'
+      path: '/s/$slug'
+      fullPath: '/s/$slug'
+      preLoaderRoute: typeof SSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/attachments/upload': {
       id: '/api/attachments/upload'
@@ -977,6 +1131,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/t/open'
       fullPath: '/api/public/t/open'
       preLoaderRoute: typeof ApiPublicTOpenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/secure-share/document/$itemId': {
+      id: '/api/secure-share/document/$itemId'
+      path: '/api/secure-share/document/$itemId'
+      fullPath: '/api/secure-share/document/$itemId'
+      preLoaderRoute: typeof ApiSecureShareDocumentItemIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/prospects/$id/contacts/$contactId': {
@@ -1091,11 +1252,14 @@ const RfqsRouteWithChildren = RfqsRoute._addFileChildren(RfqsRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccountsRoute: AccountsRoute,
   AgreementsRoute: AgreementsRoute,
+  BidafDiscoveryRoute: BidafDiscoveryRoute,
   BidsRoute: BidsRouteWithChildren,
   ClientsRoute: ClientsRouteWithChildren,
   CostSheetsRoute: CostSheetsRouteWithChildren,
   DealsRoute: DealsRoute,
+  DocumentToolsRoute: DocumentToolsRoute,
   DocumentsRoute: DocumentsRoute,
   FinanceRoute: FinanceRoute,
   HrRoute: HrRoute,
@@ -1112,12 +1276,16 @@ const rootRouteChildren: RootRouteChildren = {
   RecruitmentRoute: RecruitmentRoute,
   RfpsRoute: RfpsRouteWithChildren,
   RfqsRoute: RfqsRouteWithChildren,
+  SecureSharesRoute: SecureSharesRoute,
   SettingsRoute: SettingsRoute,
   TasksRoute: TasksRoute,
   VendorsRoute: VendorsRoute,
   ApiHealthRoute: ApiHealthRoute,
   CampaignsIdRoute: CampaignsIdRoute,
+  MeetingsIdRoute: MeetingsIdRoute,
+  SSlugRoute: SSlugRoute,
   CampaignsIndexRoute: CampaignsIndexRoute,
+  MeetingsIndexRoute: MeetingsIndexRoute,
   ApiAttachmentsUploadRoute: ApiAttachmentsUploadRoute,
   ApiCronCampaignsRoute: ApiCronCampaignsRoute,
   ApiCronNotificationsRoute: ApiCronNotificationsRoute,
@@ -1129,6 +1297,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOauthMicrosoftStartRoute: ApiOauthMicrosoftStartRoute,
   ApiPublicTClickRoute: ApiPublicTClickRoute,
   ApiPublicTOpenRoute: ApiPublicTOpenRoute,
+  ApiSecureShareDocumentItemIdRoute: ApiSecureShareDocumentItemIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

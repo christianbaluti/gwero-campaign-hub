@@ -29,6 +29,7 @@ function tokenHash(token: string) {
 
 export async function hashPassword(password: string) {
   if (password.length < 10) throw new Error("Password must be at least 10 characters.");
+  if (password.length > 200) throw new Error("Password must be 200 characters or fewer.");
   const salt = randomBytes(16);
   const derived = (await scrypt(password, salt, 64)) as Buffer;
   return `scrypt:${salt.toString("base64")}:${derived.toString("base64")}`;
@@ -94,10 +95,7 @@ export async function issueSession(userId: string) {
   const token = randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + SESSION_DAYS * 86_400_000);
   const db = getPool();
-  await db.execute(
-    "DELETE FROM auth_sessions WHERE user_id = ? OR expires_at <= CURRENT_TIMESTAMP(3)",
-    [userId],
-  );
+  await db.execute("DELETE FROM auth_sessions WHERE expires_at <= CURRENT_TIMESTAMP(3)");
   await db.execute(
     "INSERT INTO auth_sessions (id, user_id, token_hash, expires_at) VALUES (?, ?, ?, ?)",
     [randomUUID(), userId, tokenHash(token), expires],

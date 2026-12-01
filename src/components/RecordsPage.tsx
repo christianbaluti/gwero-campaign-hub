@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
@@ -96,6 +96,7 @@ function FieldInput({
   if (field.type === "textarea") {
     return (
       <Textarea
+        aria-label={field.label}
         rows={3}
         value={value}
         placeholder={field.placeholder}
@@ -106,7 +107,7 @@ function FieldInput({
   if (field.type === "select") {
     return (
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger>
+        <SelectTrigger aria-label={field.label}>
           <SelectValue placeholder="Select" />
         </SelectTrigger>
         <SelectContent>
@@ -122,7 +123,7 @@ function FieldInput({
   if (field.type === "currency") {
     return (
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger>
+        <SelectTrigger aria-label={field.label}>
           <SelectValue placeholder="Select currency" />
         </SelectTrigger>
         <SelectContent>
@@ -139,7 +140,7 @@ function FieldInput({
     const labelKey = field.refLabel ?? "name";
     return (
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger>
+        <SelectTrigger aria-label={field.label}>
           <SelectValue placeholder="Select" />
         </SelectTrigger>
         <SelectContent>
@@ -155,6 +156,7 @@ function FieldInput({
   }
   return (
     <Input
+      aria-label={field.label}
       type={field.type === "number" ? "number" : field.type === "date" ? "date" : "text"}
       value={value}
       placeholder={field.placeholder}
@@ -174,6 +176,8 @@ export function RecordsTable({
   searchKeys = [],
   emptyLabel = "Nothing here yet.",
   createLabel = "New record",
+  serverSearch,
+  onSearch,
 }: {
   table: TableName;
   columns: ColumnDef[];
@@ -185,6 +189,8 @@ export function RecordsTable({
   searchKeys?: string[];
   emptyLabel?: string;
   createLabel?: string;
+  serverSearch?: string;
+  onSearch?: (value: string) => void;
 }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -193,9 +199,14 @@ export function RecordsTable({
     Object.fromEntries(fields.map((f) => [f.name, f.defaultValue ?? ""])),
   );
 
+  useEffect(() => {
+    const linkedSearch = new URLSearchParams(window.location.search).get("search");
+    if (linkedSearch) setSearch(linkedSearch);
+  }, []);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q || !searchKeys.length) return rows;
+    if (onSearch || !q || !searchKeys.length) return rows;
     return rows.filter((r) =>
       searchKeys.some((k) =>
         String(r[k] ?? "")
@@ -203,7 +214,7 @@ export function RecordsTable({
           .includes(q),
       ),
     );
-  }, [rows, search, searchKeys]);
+  }, [rows, search, searchKeys, onSearch]);
 
   const invalidate = () => void qc.invalidateQueries({ queryKey: ["rows", table, select] });
 
@@ -237,7 +248,10 @@ export function RecordsTable({
         .eq("id", id);
       if (error) throw new Error(error.message);
     },
-    onSuccess: () => {
+    onSuccess: (_, id) => {
+      qc.setQueriesData<Row[]>({ queryKey: ["rows", table, select] }, (rows) =>
+        Array.isArray(rows) ? rows.filter((row) => row["id"] !== id) : rows,
+      );
       toast.success("Deleted.");
       invalidate();
     },
@@ -245,14 +259,15 @@ export function RecordsTable({
   });
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
         {searchKeys.length ? (
           <Input
             className="max-w-xs"
+            aria-label="Search records"
             placeholder="Search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            value={serverSearch ?? search}
+            onChange={(e) => (onSearch ? onSearch(e.target.value) : setSearch(e.target.value))}
           />
         ) : null}
         <Dialog open={open} onOpenChange={setOpen}>
@@ -263,7 +278,7 @@ export function RecordsTable({
             <DialogHeader>
               <DialogTitle>{createLabel}</DialogTitle>
             </DialogHeader>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-2">
               {fields.map((f) => (
                 <div key={f.name} className="space-y-1.5">
                   <Label>{f.label}</Label>
@@ -290,23 +305,23 @@ export function RecordsTable({
             <thead className="border-b border-border bg-muted/50 text-left text-xs uppercase text-muted-foreground">
               <tr>
                 {columns.map((c) => (
-                  <th key={c.key} className="px-4 py-3 font-medium">
+                  <th key={c.key} className="px-3 py-2.5 font-medium">
                     {c.label}
                   </th>
                 ))}
-                <th className="w-12 px-4 py-3" />
+                <th className="w-11 px-3 py-2.5" />
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
                 <tr>
-                  <td className="px-4 py-6 text-muted-foreground" colSpan={columns.length + 1}>
+                  <td className="px-3 py-5 text-muted-foreground" colSpan={columns.length + 1}>
                     Loading…
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td className="px-4 py-6 text-muted-foreground" colSpan={columns.length + 1}>
+                  <td className="px-3 py-5 text-muted-foreground" colSpan={columns.length + 1}>
                     {emptyLabel}
                   </td>
                 </tr>
@@ -314,7 +329,7 @@ export function RecordsTable({
                 filtered.map((row) => (
                   <tr key={String(row["id"])} className="border-b border-border last:border-0">
                     {columns.map((c, i) => (
-                      <td key={c.key} className={`px-4 py-3 ${c.className ?? ""}`}>
+                      <td key={c.key} className={`px-3 py-2.5 ${c.className ?? ""}`}>
                         {i === 0 && detailTo ? (
                           <Link
                             to={detailTo(row)}
@@ -329,7 +344,7 @@ export function RecordsTable({
                         )}
                       </td>
                     ))}
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-2.5">
                       <ConfirmAction
                         title="Delete record?"
                         onConfirm={() => remove.mutateAsync(String(row["id"]))}

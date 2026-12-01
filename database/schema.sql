@@ -28,6 +28,11 @@ CREATE TABLE IF NOT EXISTS mailboxes (
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), UNIQUE KEY mailboxes_from_email_key (from_email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+ALTER TABLE mailboxes ADD COLUMN IF NOT EXISTS created_by CHAR(36) NULL;
+ALTER TABLE mailboxes ADD COLUMN IF NOT EXISTS account_kind VARCHAR(20) NOT NULL DEFAULT 'user';
+ALTER TABLE mailboxes ADD COLUMN IF NOT EXISTS oauth_parent_mailbox_id CHAR(36) NULL;
+ALTER TABLE mailboxes ADD INDEX IF NOT EXISTS mailboxes_oauth_parent_idx (oauth_parent_mailbox_id);
+
 CREATE TABLE IF NOT EXISTS mailbox_secrets (
   mailbox_id CHAR(36) PRIMARY KEY, smtp_password TEXT, imap_password TEXT, oauth_access_token TEXT,
   oauth_refresh_token TEXT, oauth_expires_at DATETIME(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
@@ -210,6 +215,7 @@ CREATE TABLE IF NOT EXISTS cost_sheets (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 ALTER TABLE cost_sheets ADD COLUMN IF NOT EXISTS column_rules LONGTEXT NULL;
+ALTER TABLE cost_sheets ADD COLUMN IF NOT EXISTS bid_id CHAR(36) NULL;
 
 CREATE TABLE IF NOT EXISTS cost_sheet_items (
   id CHAR(36) PRIMARY KEY, cost_sheet_id CHAR(36) NOT NULL, category VARCHAR(60) NOT NULL DEFAULT 'labour',
@@ -237,6 +243,19 @@ CREATE TABLE IF NOT EXISTS cost_sheet_columns (
   UNIQUE KEY cost_sheet_columns_key (cost_sheet_id, column_key),
   KEY cost_sheet_columns_sheet (cost_sheet_id, display_order),
   CONSTRAINT cost_sheet_columns_sheet_fk FOREIGN KEY (cost_sheet_id) REFERENCES cost_sheets(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS cost_sheet_templates (
+  id CHAR(36) PRIMARY KEY,
+  name VARCHAR(180) NOT NULL,
+  description TEXT NULL,
+  currency VARCHAR(10) NOT NULL DEFAULT 'MWK',
+  column_rules LONGTEXT NULL,
+  columns_json LONGTEXT NULL,
+  created_by CHAR(36) NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  KEY cost_sheet_templates_name_idx (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS jobs (
@@ -337,6 +356,8 @@ ALTER TABLE prequalifications ADD COLUMN IF NOT EXISTS submission_instructions T
 ALTER TABLE prequalifications ADD COLUMN IF NOT EXISTS submission_time TIME NULL;
 ALTER TABLE prequalifications ADD COLUMN IF NOT EXISTS cost_sheet_id CHAR(36) NULL;
 ALTER TABLE prequalifications ADD COLUMN IF NOT EXISTS submitted_at DATETIME(3) NULL;
+ALTER TABLE prequalifications ADD COLUMN IF NOT EXISTS archived_at DATETIME(3) NULL;
+ALTER TABLE prequalifications ADD COLUMN IF NOT EXISTS status_before_archive VARCHAR(40) NULL;
 
 CREATE TABLE IF NOT EXISTS requests (
   id CHAR(36) PRIMARY KEY, reference VARCHAR(80), title VARCHAR(255) NOT NULL, issuer VARCHAR(255),
@@ -359,6 +380,8 @@ ALTER TABLE requests ADD COLUMN IF NOT EXISTS submission_instructions TEXT NULL;
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS submission_time TIME NULL;
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS cost_sheet_id CHAR(36) NULL;
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS submitted_at DATETIME(3) NULL;
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS archived_at DATETIME(3) NULL;
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS status_before_archive VARCHAR(40) NULL;
 
 ALTER TABLE bids ADD COLUMN IF NOT EXISTS submission_type VARCHAR(30) NOT NULL DEFAULT 'email';
 ALTER TABLE bids ADD COLUMN IF NOT EXISTS submission_email VARCHAR(320) NULL;
@@ -370,6 +393,86 @@ ALTER TABLE bids ADD COLUMN IF NOT EXISTS submission_instructions TEXT NULL;
 ALTER TABLE bids ADD COLUMN IF NOT EXISTS submission_time TIME NULL;
 ALTER TABLE bids ADD COLUMN IF NOT EXISTS cost_sheet_id CHAR(36) NULL;
 ALTER TABLE bids ADD COLUMN IF NOT EXISTS submitted_at DATETIME(3) NULL;
+ALTER TABLE bids ADD COLUMN IF NOT EXISTS archived_at DATETIME(3) NULL;
+ALTER TABLE bids ADD COLUMN IF NOT EXISTS status_before_archive VARCHAR(40) NULL;
+
+CREATE TABLE IF NOT EXISTS bidaf_sync_state (
+  id VARCHAR(80) PRIMARY KEY,
+  status VARCHAR(30) NOT NULL DEFAULT 'idle',
+  last_started_at DATETIME(3) NULL,
+  last_completed_at DATETIME(3) NULL,
+  lease_until DATETIME(3) NULL,
+  last_error TEXT NULL,
+  records_seen INT NOT NULL DEFAULT 0,
+  records_created INT NOT NULL DEFAULT 0,
+  records_updated INT NOT NULL DEFAULT 0,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS bidaf_buyer_links (
+  external_buyer_id VARCHAR(120) PRIMARY KEY,
+  client_id CHAR(36) NOT NULL,
+  buyer_name VARCHAR(255) NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  KEY bidaf_buyer_links_client_idx (client_id),
+  CONSTRAINT bidaf_buyer_links_client_fk FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS bidaf_opportunity_links (
+  external_opportunity_id VARCHAR(120) PRIMARY KEY,
+  local_kind VARCHAR(20) NOT NULL,
+  local_opportunity_id CHAR(36) NOT NULL,
+  external_version VARCHAR(128) NULL,
+  lifecycle VARCHAR(40) NULL,
+  source_url VARCHAR(1000) NULL,
+  source_payload LONGTEXT NULL,
+  first_seen_at DATETIME(3) NULL,
+  last_seen_at DATETIME(3) NULL,
+  last_synced_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  UNIQUE KEY bidaf_opportunity_links_local_key (local_kind, local_opportunity_id),
+  KEY bidaf_opportunity_links_synced_idx (last_synced_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+ALTER TABLE bidaf_opportunity_links ADD COLUMN IF NOT EXISTS is_suppressed BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE TABLE IF NOT EXISTS bidaf_review_opportunities (
+  external_opportunity_id VARCHAR(120) PRIMARY KEY,
+  suggested_kind VARCHAR(20) NOT NULL,
+  selected_kind VARCHAR(20) NOT NULL,
+  review_status VARCHAR(20) NOT NULL DEFAULT 'pending',
+  title VARCHAR(255) NOT NULL,
+  reference VARCHAR(80) NULL,
+  buyer_external_id VARCHAR(120) NULL,
+  buyer_name VARCHAR(255) NULL,
+  procurement_type VARCHAR(255) NULL,
+  lifecycle VARCHAR(40) NULL,
+  published_at DATETIME(3) NULL,
+  closing_at DATETIME(3) NULL,
+  estimated_amount DECIMAL(18,2) NOT NULL DEFAULT 0,
+  currency VARCHAR(10) NOT NULL DEFAULT 'MWK',
+  source_url VARCHAR(1000) NULL,
+  summary TEXT NULL,
+  regions LONGTEXT NULL,
+  sectors LONGTEXT NULL,
+  external_version VARCHAR(128) NULL,
+  source_payload LONGTEXT NOT NULL,
+  local_kind VARCHAR(20) NULL,
+  local_opportunity_id CHAR(36) NULL,
+  first_seen_at DATETIME(3) NULL,
+  last_seen_at DATETIME(3) NULL,
+  last_synced_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  added_at DATETIME(3) NULL,
+  archived_at DATETIME(3) NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  KEY bidaf_review_status_kind (review_status, selected_kind, closing_at),
+  KEY bidaf_review_local (local_kind, local_opportunity_id),
+  KEY bidaf_review_synced (last_synced_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS currencies (
   id CHAR(36) PRIMARY KEY, code VARCHAR(10) NOT NULL, name VARCHAR(120) NOT NULL,
@@ -524,6 +627,103 @@ CREATE TABLE IF NOT EXISTS payments (
   CONSTRAINT payments_invoice_fk FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS finance_accounts (
+  id CHAR(36) PRIMARY KEY, code VARCHAR(20) NOT NULL, name VARCHAR(160) NOT NULL,
+  account_type VARCHAR(30) NOT NULL, normal_balance VARCHAR(10) NOT NULL,
+  description TEXT NULL, is_system BOOLEAN NOT NULL DEFAULT FALSE,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE, created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  UNIQUE KEY finance_accounts_code (code), KEY finance_accounts_type (account_type, is_active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS finance_transactions (
+  id CHAR(36) PRIMARY KEY, transaction_number VARCHAR(80) NOT NULL,
+  transaction_type VARCHAR(20) NOT NULL, status VARCHAR(30) NOT NULL DEFAULT 'draft',
+  transaction_date DATE NOT NULL, due_date DATE NULL, description VARCHAR(500) NOT NULL,
+  counterparty VARCHAR(255) NULL, reference VARCHAR(160) NULL, currency VARCHAR(10) NOT NULL DEFAULT 'MWK',
+  subtotal DECIMAL(18,2) NOT NULL DEFAULT 0, tax_amount DECIMAL(18,2) NOT NULL DEFAULT 0,
+  total_amount DECIMAL(18,2) NOT NULL DEFAULT 0, paid_amount DECIMAL(18,2) NOT NULL DEFAULT 0,
+  payment_status VARCHAR(30) NOT NULL DEFAULT 'unpaid', tax_treatment VARCHAR(30) NOT NULL DEFAULT 'none',
+  tax_rate DECIMAL(8,4) NOT NULL DEFAULT 0, tax_recoverable BOOLEAN NOT NULL DEFAULT FALSE,
+  source_type VARCHAR(30) NULL, source_id CHAR(36) NULL, client_id CHAR(36) NULL,
+  project_id CHAR(36) NULL, notes TEXT NULL, created_by CHAR(36) NOT NULL,
+  approved_by CHAR(36) NULL, approved_at DATETIME(3) NULL, posted_at DATETIME(3) NULL,
+  voided_at DATETIME(3) NULL, void_reason TEXT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  UNIQUE KEY finance_transactions_number (transaction_number),
+  KEY finance_transactions_date (transaction_date, transaction_type, status),
+  KEY finance_transactions_source (source_type, source_id), KEY finance_transactions_client (client_id),
+  CONSTRAINT finance_transactions_client_fk FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE SET NULL,
+  CONSTRAINT finance_transactions_project_fk FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS finance_transaction_lines (
+  id CHAR(36) PRIMARY KEY, transaction_id CHAR(36) NOT NULL, line_order INT NOT NULL DEFAULT 0,
+  account_id CHAR(36) NOT NULL, description VARCHAR(500) NOT NULL,
+  quantity DECIMAL(14,4) NOT NULL DEFAULT 1, unit_amount DECIMAL(18,4) NOT NULL DEFAULT 0,
+  net_amount DECIMAL(18,2) NOT NULL DEFAULT 0, tax_rate DECIMAL(8,4) NOT NULL DEFAULT 0,
+  tax_amount DECIMAL(18,2) NOT NULL DEFAULT 0, total_amount DECIMAL(18,2) NOT NULL DEFAULT 0,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  KEY finance_transaction_lines_transaction (transaction_id, line_order),
+  CONSTRAINT finance_transaction_lines_transaction_fk FOREIGN KEY (transaction_id) REFERENCES finance_transactions(id) ON DELETE CASCADE,
+  CONSTRAINT finance_transaction_lines_account_fk FOREIGN KEY (account_id) REFERENCES finance_accounts(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS finance_journal_entries (
+  id CHAR(36) PRIMARY KEY, journal_number VARCHAR(80) NOT NULL, transaction_id CHAR(36) NULL,
+  entry_date DATE NOT NULL, description VARCHAR(500) NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'posted',
+  reversal_of CHAR(36) NULL, posted_by CHAR(36) NOT NULL, posted_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE KEY finance_journal_number (journal_number), KEY finance_journal_transaction (transaction_id),
+  CONSTRAINT finance_journal_transaction_fk FOREIGN KEY (transaction_id) REFERENCES finance_transactions(id) ON DELETE SET NULL,
+  CONSTRAINT finance_journal_reversal_fk FOREIGN KEY (reversal_of) REFERENCES finance_journal_entries(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS finance_journal_lines (
+  id CHAR(36) PRIMARY KEY, journal_entry_id CHAR(36) NOT NULL, account_id CHAR(36) NOT NULL,
+  description VARCHAR(500) NULL, debit DECIMAL(18,2) NOT NULL DEFAULT 0,
+  credit DECIMAL(18,2) NOT NULL DEFAULT 0, currency VARCHAR(10) NOT NULL DEFAULT 'MWK',
+  source_type VARCHAR(30) NULL, source_id CHAR(36) NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  KEY finance_journal_lines_entry (journal_entry_id), KEY finance_journal_lines_account (account_id),
+  CONSTRAINT finance_journal_lines_entry_fk FOREIGN KEY (journal_entry_id) REFERENCES finance_journal_entries(id) ON DELETE CASCADE,
+  CONSTRAINT finance_journal_lines_account_fk FOREIGN KEY (account_id) REFERENCES finance_accounts(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS finance_transaction_attachments (
+  id CHAR(36) PRIMARY KEY, transaction_id CHAR(36) NOT NULL, attachment_path VARCHAR(1000) NOT NULL,
+  file_name VARCHAR(500) NOT NULL, content_type VARCHAR(255) NOT NULL, file_size INT UNSIGNED NOT NULL,
+  created_by CHAR(36) NOT NULL, created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  KEY finance_attachments_transaction (transaction_id),
+  CONSTRAINT finance_attachments_transaction_fk FOREIGN KEY (transaction_id) REFERENCES finance_transactions(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS finance_transaction_payments (
+  id CHAR(36) PRIMARY KEY, transaction_id CHAR(36) NOT NULL, payment_date DATE NOT NULL,
+  amount DECIMAL(18,2) NOT NULL, method VARCHAR(60) NULL, reference VARCHAR(160) NULL,
+  cash_account_id CHAR(36) NOT NULL, notes TEXT NULL, created_by CHAR(36) NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  KEY finance_payments_transaction (transaction_id, payment_date),
+  CONSTRAINT finance_payments_transaction_fk FOREIGN KEY (transaction_id) REFERENCES finance_transactions(id) ON DELETE CASCADE,
+  CONSTRAINT finance_payments_cash_account_fk FOREIGN KEY (cash_account_id) REFERENCES finance_accounts(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT IGNORE INTO finance_accounts (id, code, name, account_type, normal_balance, description, is_system) VALUES
+  (UUID(), '1000', 'Cash and bank', 'asset', 'debit', 'Cash and bank balances', TRUE),
+  (UUID(), '1100', 'Accounts receivable', 'asset', 'debit', 'Amounts due from customers', TRUE),
+  (UUID(), '1150', 'Input VAT recoverable', 'asset', 'debit', 'Recoverable VAT on purchases', TRUE),
+  (UUID(), '2000', 'Accounts payable', 'liability', 'credit', 'Amounts due to suppliers', TRUE),
+  (UUID(), '2100', 'Output VAT payable', 'liability', 'credit', 'VAT collected on taxable sales', TRUE),
+  (UUID(), '4000', 'Sales revenue', 'revenue', 'credit', 'Revenue from goods supplied', TRUE),
+  (UUID(), '4010', 'Service revenue', 'revenue', 'credit', 'Revenue from services delivered', TRUE),
+  (UUID(), '5000', 'Direct materials and supplies', 'expense', 'debit', 'Materials consumed directly on work', TRUE),
+  (UUID(), '5010', 'Tender and bid costs', 'expense', 'debit', 'Direct costs of pursuing opportunities', TRUE),
+  (UUID(), '5020', 'Printing and stationery', 'expense', 'debit', 'Printing, copying and stationery', TRUE),
+  (UUID(), '5030', 'Transport and delivery', 'expense', 'debit', 'Transport, courier and delivery costs', TRUE),
+  (UUID(), '5040', 'Outsourced services', 'expense', 'debit', 'Third-party services and subcontracting', TRUE),
+  (UUID(), '6000', 'General and administrative expenses', 'expense', 'debit', 'General operating overhead', TRUE),
+  (UUID(), '6100', 'Bank charges', 'expense', 'debit', 'Bank and payment processing fees', TRUE);
+
 CREATE TABLE IF NOT EXISTS system_settings (
   id CHAR(36) PRIMARY KEY, setting_key VARCHAR(120) NOT NULL, setting_group VARCHAR(60) NOT NULL,
   setting_value LONGTEXT, created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
@@ -577,6 +777,192 @@ CREATE TABLE IF NOT EXISTS system_users (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 ALTER TABLE system_users ADD COLUMN IF NOT EXISTS password_hash TEXT NULL;
+
+CREATE TABLE IF NOT EXISTS email_signatures (
+  id CHAR(36) PRIMARY KEY, mailbox_id CHAR(36) NOT NULL, owner_id CHAR(36) NOT NULL,
+  name VARCHAR(160) NOT NULL, signature_type VARCHAR(30) NOT NULL DEFAULT 'html',
+  content_html LONGTEXT NULL, content_text LONGTEXT NULL, image_url VARCHAR(1000) NULL,
+  created_by CHAR(36) NULL, created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  KEY email_signatures_owner (owner_id, mailbox_id),
+  CONSTRAINT email_signatures_mailbox_fk FOREIGN KEY (mailbox_id) REFERENCES mailboxes(id) ON DELETE CASCADE,
+  CONSTRAINT email_signatures_owner_fk FOREIGN KEY (owner_id) REFERENCES system_users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS mailbox_access (
+  mailbox_id CHAR(36) NOT NULL, user_id CHAR(36) NOT NULL,
+  can_send BOOLEAN NOT NULL DEFAULT TRUE, can_manage BOOLEAN NOT NULL DEFAULT FALSE,
+  is_default BOOLEAN NOT NULL DEFAULT FALSE, active_signature_id CHAR(36) NULL,
+  granted_by CHAR(36) NULL, created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (mailbox_id, user_id), KEY mailbox_access_user (user_id, can_send),
+  CONSTRAINT mailbox_access_mailbox_fk FOREIGN KEY (mailbox_id) REFERENCES mailboxes(id) ON DELETE CASCADE,
+  CONSTRAINT mailbox_access_user_fk FOREIGN KEY (user_id) REFERENCES system_users(id) ON DELETE CASCADE,
+  CONSTRAINT mailbox_access_signature_fk FOREIGN KEY (active_signature_id) REFERENCES email_signatures(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS meetings (
+  id CHAR(36) PRIMARY KEY, title VARCHAR(255) NOT NULL, description LONGTEXT NULL,
+  starts_at DATETIME(3) NOT NULL, ends_at DATETIME(3) NOT NULL,
+  timezone VARCHAR(80) NOT NULL DEFAULT 'Africa/Blantyre', provider VARCHAR(40) NOT NULL DEFAULT 'gwero',
+  join_url VARCHAR(1500) NOT NULL, embed_url VARCHAR(1500) NULL, location VARCHAR(500) NULL,
+  attendee_emails LONGTEXT NOT NULL, status VARCHAR(30) NOT NULL DEFAULT 'scheduled',
+  created_by CHAR(36) NOT NULL, created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  KEY meetings_starts (starts_at, status), KEY meetings_creator (created_by, starts_at),
+  CONSTRAINT meetings_creator_fk FOREIGN KEY (created_by) REFERENCES system_users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS meeting_attendees (
+  meeting_id CHAR(36) NOT NULL, user_id CHAR(36) NOT NULL,
+  response_status VARCHAR(30) NOT NULL DEFAULT 'accepted',
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (meeting_id, user_id), KEY meeting_attendees_user (user_id, response_status),
+  CONSTRAINT meeting_attendees_meeting_fk FOREIGN KEY (meeting_id) REFERENCES meetings(id) ON DELETE CASCADE,
+  CONSTRAINT meeting_attendees_user_fk FOREIGN KEY (user_id) REFERENCES system_users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS portal_accounts (
+  id CHAR(36) PRIMARY KEY, portal_name VARCHAR(200) NOT NULL,
+  category VARCHAR(80) NOT NULL DEFAULT 'Other', portal_url VARCHAR(1000),
+  website_url VARCHAR(1000), notes TEXT, status VARCHAR(30) NOT NULL DEFAULT 'active',
+  created_by CHAR(36), updated_by CHAR(36),
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  KEY portal_accounts_name (portal_name), KEY portal_accounts_category (category, status),
+  CONSTRAINT portal_accounts_creator_fk FOREIGN KEY (created_by) REFERENCES system_users(id) ON DELETE SET NULL,
+  CONSTRAINT portal_accounts_updater_fk FOREIGN KEY (updated_by) REFERENCES system_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS document_categories (
+  id CHAR(36) PRIMARY KEY, name VARCHAR(160) NOT NULL, description TEXT,
+  color VARCHAR(30) NOT NULL DEFAULT 'violet', created_by CHAR(36),
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  UNIQUE KEY document_categories_name (name),
+  CONSTRAINT document_categories_creator_fk FOREIGN KEY (created_by) REFERENCES system_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS category_id CHAR(36) NULL;
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS owner_id CHAR(36) NULL;
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS status VARCHAR(30) NOT NULL DEFAULT 'active';
+ALTER TABLE documents ADD INDEX IF NOT EXISTS documents_category_idx (category_id);
+ALTER TABLE documents ADD INDEX IF NOT EXISTS documents_owner_idx (owner_id);
+
+CREATE TABLE IF NOT EXISTS document_versions (
+  id CHAR(36) PRIMARY KEY, document_id CHAR(36) NOT NULL, version_number INT UNSIGNED NOT NULL,
+  attachment_path VARCHAR(1000) NOT NULL, file_name VARCHAR(500) NOT NULL,
+  content_type VARCHAR(255) NOT NULL, file_size INT UNSIGNED NOT NULL,
+  notes TEXT, created_by CHAR(36), created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE KEY document_versions_number (document_id, version_number),
+  KEY document_versions_document_created (document_id, created_at),
+  CONSTRAINT document_versions_document_fk FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE,
+  CONSTRAINT document_versions_creator_fk FOREIGN KEY (created_by) REFERENCES system_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS document_access (
+  document_id CHAR(36) NOT NULL, user_id CHAR(36) NOT NULL,
+  access_level VARCHAR(20) NOT NULL DEFAULT 'view', granted_by CHAR(36),
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (document_id, user_id), KEY document_access_user (user_id, access_level),
+  CONSTRAINT document_access_document_fk FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE,
+  CONSTRAINT document_access_user_fk FOREIGN KEY (user_id) REFERENCES system_users(id) ON DELETE CASCADE,
+  CONSTRAINT document_access_granter_fk FOREIGN KEY (granted_by) REFERENCES system_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS secure_document_shares (
+  id CHAR(36) PRIMARY KEY, title VARCHAR(200) NOT NULL, description TEXT,
+  slug VARCHAR(180) NOT NULL, status VARCHAR(30) NOT NULL DEFAULT 'active',
+  expires_at DATETIME(3) NULL, mailbox_id CHAR(36) NULL, email_subject VARCHAR(255) NOT NULL,
+  email_message TEXT NULL, created_by CHAR(36) NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  UNIQUE KEY secure_document_shares_slug (slug),
+  KEY secure_document_shares_owner (created_by, status, expires_at),
+  CONSTRAINT secure_document_shares_mailbox_fk FOREIGN KEY (mailbox_id) REFERENCES mailboxes(id) ON DELETE SET NULL,
+  CONSTRAINT secure_document_shares_creator_fk FOREIGN KEY (created_by) REFERENCES system_users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS secure_document_share_items (
+  id CHAR(36) PRIMARY KEY, share_id CHAR(36) NOT NULL, document_id CHAR(36) NOT NULL,
+  version_id CHAR(36) NOT NULL, display_order INT NOT NULL DEFAULT 0,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE KEY secure_share_item_document (share_id, document_id),
+  KEY secure_share_items_version (version_id),
+  CONSTRAINT secure_share_items_share_fk FOREIGN KEY (share_id) REFERENCES secure_document_shares(id) ON DELETE CASCADE,
+  CONSTRAINT secure_share_items_document_fk FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE,
+  CONSTRAINT secure_share_items_version_fk FOREIGN KEY (version_id) REFERENCES document_versions(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS secure_document_share_recipients (
+  id CHAR(36) PRIMARY KEY, share_id CHAR(36) NOT NULL, name VARCHAR(200) NOT NULL,
+  email VARCHAR(320) NOT NULL, message TEXT NULL, access_token_hash CHAR(64) NOT NULL,
+  allow_download BOOLEAN NOT NULL DEFAULT FALSE, invited_at DATETIME(3) NULL,
+  last_seen_at DATETIME(3) NULL, revoked_at DATETIME(3) NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE KEY secure_share_recipient_email (share_id, email),
+  UNIQUE KEY secure_share_recipient_token (access_token_hash),
+  KEY secure_share_recipient_status (share_id, revoked_at, last_seen_at),
+  CONSTRAINT secure_share_recipient_share_fk FOREIGN KEY (share_id) REFERENCES secure_document_shares(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS secure_document_share_sessions (
+  token_hash CHAR(64) PRIMARY KEY, recipient_id CHAR(36) NOT NULL,
+  verified_at DATETIME(3) NULL, expires_at DATETIME(3) NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  KEY secure_share_sessions_recipient (recipient_id, expires_at),
+  CONSTRAINT secure_share_sessions_recipient_fk FOREIGN KEY (recipient_id) REFERENCES secure_document_share_recipients(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS secure_document_share_otps (
+  id CHAR(36) PRIMARY KEY, recipient_id CHAR(36) NOT NULL, session_hash CHAR(64) NOT NULL,
+  code_hash CHAR(64) NOT NULL, expires_at DATETIME(3) NOT NULL,
+  consumed_at DATETIME(3) NULL, attempts INT NOT NULL DEFAULT 0,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  KEY secure_share_otps_recipient (recipient_id, created_at),
+  CONSTRAINT secure_share_otps_recipient_fk FOREIGN KEY (recipient_id) REFERENCES secure_document_share_recipients(id) ON DELETE CASCADE,
+  CONSTRAINT secure_share_otps_session_fk FOREIGN KEY (session_hash) REFERENCES secure_document_share_sessions(token_hash) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS secure_document_share_events (
+  id CHAR(36) PRIMARY KEY, share_id CHAR(36) NOT NULL, recipient_id CHAR(36) NULL,
+  item_id CHAR(36) NULL, event_type VARCHAR(40) NOT NULL, detail VARCHAR(500) NULL,
+  ip_hash CHAR(64) NULL, created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  KEY secure_share_events_share (share_id, created_at),
+  KEY secure_share_events_recipient (recipient_id, created_at),
+  CONSTRAINT secure_share_events_share_fk FOREIGN KEY (share_id) REFERENCES secure_document_shares(id) ON DELETE CASCADE,
+  CONSTRAINT secure_share_events_recipient_fk FOREIGN KEY (recipient_id) REFERENCES secure_document_share_recipients(id) ON DELETE SET NULL,
+  CONSTRAINT secure_share_events_item_fk FOREIGN KEY (item_id) REFERENCES secure_document_share_items(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS document_marks (
+  id CHAR(36) PRIMARY KEY, name VARCHAR(160) NOT NULL,
+  mark_type VARCHAR(20) NOT NULL, design_json LONGTEXT,
+  image_attachment_path VARCHAR(1000), status VARCHAR(30) NOT NULL DEFAULT 'active',
+  created_by CHAR(36), updated_by CHAR(36),
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  KEY document_marks_type_status (mark_type, status),
+  CONSTRAINT document_marks_creator_fk FOREIGN KEY (created_by) REFERENCES system_users(id) ON DELETE SET NULL,
+  CONSTRAINT document_marks_updater_fk FOREIGN KEY (updated_by) REFERENCES system_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS document_mark_applications (
+  id CHAR(36) PRIMARY KEY, source_attachment_path VARCHAR(1000) NOT NULL,
+  output_attachment_path VARCHAR(1000) NOT NULL, source_name VARCHAR(500) NOT NULL,
+  output_name VARCHAR(500) NOT NULL, mark_id CHAR(36) NOT NULL, mark_type VARCHAR(20) NOT NULL,
+  page_number INT UNSIGNED NOT NULL, x_ratio DECIMAL(8,6) NOT NULL,
+  y_ratio DECIMAL(8,6) NOT NULL, width_ratio DECIMAL(8,6) NOT NULL,
+  rotation DECIMAL(6,2) NOT NULL DEFAULT 0, applied_date DATE, applied_by CHAR(36),
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  KEY document_mark_applications_created (created_at),
+  CONSTRAINT document_mark_applications_mark_fk FOREIGN KEY (mark_id) REFERENCES document_marks(id),
+  CONSTRAINT document_mark_applications_user_fk FOREIGN KEY (applied_by) REFERENCES system_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT IGNORE INTO document_categories (id, name, description, color)
+VALUES (UUID(), 'General', 'General business documents', 'slate');
 
 CREATE TABLE IF NOT EXISTS auth_sessions (
   id CHAR(36) PRIMARY KEY, user_id CHAR(36) NOT NULL, token_hash CHAR(64) NOT NULL,
@@ -742,12 +1128,43 @@ CREATE TABLE IF NOT EXISTS page_note_mentions (
   CONSTRAINT page_note_mentions_user_fk FOREIGN KEY (user_id) REFERENCES system_users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS page_note_comments (
+  id CHAR(36) PRIMARY KEY, note_id CHAR(36) NOT NULL, parent_id CHAR(36), body TEXT NOT NULL,
+  color VARCHAR(30) NOT NULL DEFAULT 'yellow', created_by CHAR(36) NOT NULL,
+  updated_by CHAR(36) NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  KEY page_note_comments_note (note_id, created_at),
+  KEY page_note_comments_parent (parent_id, created_at),
+  CONSTRAINT page_note_comments_note_fk FOREIGN KEY (note_id) REFERENCES page_notes(id) ON DELETE CASCADE,
+  CONSTRAINT page_note_comments_parent_fk FOREIGN KEY (parent_id) REFERENCES page_note_comments(id) ON DELETE CASCADE,
+  CONSTRAINT page_note_comments_creator_fk FOREIGN KEY (created_by) REFERENCES system_users(id) ON DELETE CASCADE,
+  CONSTRAINT page_note_comments_updater_fk FOREIGN KEY (updated_by) REFERENCES system_users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS page_note_comment_mentions (
+  comment_id CHAR(36) NOT NULL, user_id CHAR(36) NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (comment_id, user_id),
+  KEY page_note_comment_mentions_user (user_id, created_at),
+  CONSTRAINT page_note_comment_mentions_comment_fk FOREIGN KEY (comment_id) REFERENCES page_note_comments(id) ON DELETE CASCADE,
+  CONSTRAINT page_note_comment_mentions_user_fk FOREIGN KEY (user_id) REFERENCES system_users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS attachment_files (
   id CHAR(36) PRIMARY KEY, owner_id CHAR(36) NOT NULL, file_name VARCHAR(500) NOT NULL,
   content_type VARCHAR(255) NOT NULL, file_size INT UNSIGNED NOT NULL, content LONGBLOB NOT NULL,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   KEY attachment_files_owner (owner_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT IGNORE INTO document_versions
+  (id, document_id, version_number, attachment_path, file_name, content_type, file_size, created_at)
+SELECT UUID(), d.id, 1, CONCAT(af.owner_id, '/', af.id), af.file_name, af.content_type, af.file_size, af.created_at
+  FROM documents d
+  JOIN attachment_files af
+    ON d.file_url = CONCAT('/api/attachments/', af.owner_id, '/', af.id)
+ WHERE NOT EXISTS (SELECT 1 FROM document_versions v WHERE v.document_id = d.id);
 
 CREATE TABLE IF NOT EXISTS ai_prospect_searches (
   id CHAR(36) PRIMARY KEY, prompt LONGTEXT NOT NULL, search_context LONGTEXT,
@@ -762,6 +1179,7 @@ INSERT IGNORE INTO roles (id, name, description, is_system) VALUES
 
 INSERT IGNORE INTO permissions (id, permission_key, name, module) VALUES
   (UUID(), 'settings.manage', 'Manage settings', 'Settings'),
+  (UUID(), 'accounts.manage', 'Manage portal accounts', 'Accounts'),
   (UUID(), 'users.manage', 'Manage users and roles', 'Settings'),
   (UUID(), 'prospects.view', 'View prospects', 'Prospects'),
   (UUID(), 'prospects.manage', 'Create and update prospects', 'Prospects'),

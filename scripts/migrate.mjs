@@ -173,6 +173,88 @@ async function enrichCampaignLocations() {
   );
 }
 
+async function restoreUnsignedTenderDocuments() {
+  const [result] = await connection.execute(
+    `INSERT INTO opportunity_documents
+      (id, opportunity_type, opportunity_id, checklist_item_id, document_id, attachment_path,
+       display_name, content_type, file_size, document_role, include_in_submission,
+       outgoing_name, created_by)
+     SELECT UUID(), current_file.opportunity_type, current_file.opportunity_id,
+            current_file.checklist_item_id, current_file.document_id, marks.source_attachment_path,
+            marks.source_name, source_file.content_type, source_file.file_size,
+            current_file.document_role, FALSE, marks.source_name, current_file.created_by
+       FROM (
+         SELECT source_attachment_path, output_attachment_path, MAX(source_name) AS source_name
+           FROM document_mark_applications
+          GROUP BY source_attachment_path, output_attachment_path
+       ) marks
+       JOIN opportunity_documents current_file
+         ON current_file.attachment_path = marks.output_attachment_path
+       JOIN attachment_files source_file
+         ON CONCAT(source_file.owner_id, '/', source_file.id) = marks.source_attachment_path
+       LEFT JOIN opportunity_documents original_file
+         ON original_file.opportunity_type = current_file.opportunity_type
+        AND original_file.opportunity_id = current_file.opportunity_id
+        AND original_file.attachment_path = marks.source_attachment_path
+      WHERE original_file.id IS NULL`,
+  );
+  if (result.affectedRows)
+    console.log(`Restored ${result.affectedRows} unsigned tender document(s).`);
+}
+
+async function clearConnectedMailboxesOnce() {
+  const migrationId = "cleanup-connected-mailboxes-20261117";
+  const lockName = `${database}:${migrationId}`;
+  const [lockRows] = await connection.execute("SELECT GET_LOCK(?, 30) AS acquired", [lockName]);
+  if (Number(lockRows[0]?.acquired) !== 1)
+    throw new Error("Could not acquire the connected-mailbox cleanup migration lock.");
+  try {
+    const [applied] = await connection.execute(
+      "SELECT 1 FROM schema_migrations WHERE id = ? LIMIT 1",
+      [migrationId],
+    );
+    if (applied.length) return;
+
+    // Secure-share portals must survive removal of the account that originally sent them.
+    const [constraints] = await connection.execute(
+      `SELECT rc.DELETE_RULE
+         FROM information_schema.REFERENTIAL_CONSTRAINTS rc
+        WHERE rc.CONSTRAINT_SCHEMA = ? AND rc.TABLE_NAME = 'secure_document_shares'
+          AND rc.CONSTRAINT_NAME = 'secure_document_shares_mailbox_fk' LIMIT 1`,
+      [database],
+    );
+    if (constraints[0]?.DELETE_RULE !== "SET NULL") {
+      if (constraints.length)
+        await connection.query(
+          "ALTER TABLE secure_document_shares DROP FOREIGN KEY secure_document_shares_mailbox_fk",
+        );
+      await connection.query("ALTER TABLE secure_document_shares MODIFY mailbox_id CHAR(36) NULL");
+      await connection.query(
+        `ALTER TABLE secure_document_shares
+         ADD CONSTRAINT secure_document_shares_mailbox_fk
+         FOREIGN KEY (mailbox_id) REFERENCES mailboxes(id) ON DELETE SET NULL`,
+      );
+    }
+
+    await connection.beginTransaction();
+    try {
+      await connection.execute("UPDATE opportunity_submissions SET mailbox_id = NULL");
+      const [result] = await connection.execute("DELETE FROM mailboxes");
+      await connection.execute("INSERT INTO schema_migrations (id, checksum) VALUES (?, ?)", [
+        migrationId,
+        createHash("sha256").update(migrationId).digest("hex"),
+      ]);
+      await connection.commit();
+      console.log(`Cleared ${result.affectedRows} connected email account(s).`);
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    }
+  } finally {
+    await connection.execute("SELECT RELEASE_LOCK(?)", [lockName]);
+  }
+}
+
 try {
   const schema = readFileSync(resolve("database/schema.sql"), "utf8");
   for (const statement of schema
@@ -222,6 +304,8 @@ try {
     }
     await connection.query(statement);
   }
+  await clearConnectedMailboxesOnce();
+  await restoreUnsignedTenderDocuments();
   await enrichCampaignLocations();
   const checksum = createHash("sha256").update(schema).digest("hex");
   await connection.execute(
