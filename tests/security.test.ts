@@ -2,9 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { requiredTablePermission } from "../src/lib/security-policy.ts";
 import {
+  MAX_ATTACHMENT_BYTES,
   attachmentHeaders,
   attachmentPreviewHeaders,
   validateAttachmentBytes,
+  validateAttachmentSize,
 } from "../src/lib/attachment-policy.ts";
 test("sensitive modules and unknown tables fail closed", () => {
   assert.equal(requiredTablePermission("payroll_items", "select"), "finance.manage");
@@ -38,6 +40,13 @@ test("active content is rejected even with misleading extensions or MIME", () =>
     validateAttachmentBytes("brief.pdf", new TextEncoder().encode("%PDF-1.7\n")),
     "application/pdf",
   );
+});
+
+test("attachments support business documents up to 100 MB and reject larger payloads", () => {
+  assert.equal(MAX_ATTACHMENT_BYTES, 100 * 1024 * 1024);
+  assert.doesNotThrow(() => validateAttachmentSize(MAX_ATTACHMENT_BYTES));
+  assert.throws(() => validateAttachmentSize(MAX_ATTACHMENT_BYTES + 1), /100 MB/);
+  assert.throws(() => validateAttachmentSize(0));
 });
 test("legacy uploads are forced to inert downloads and filenames cannot inject headers", () => {
   const headers = attachmentHeaders('unsafe"\r\nContent-Type: text/html.svg', 50);
