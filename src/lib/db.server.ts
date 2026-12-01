@@ -70,6 +70,8 @@ const fields: Record<TableName, string[]> = {
     "last_sync_at",
     "last_status",
     "created_by",
+    "account_kind",
+    "oauth_parent_mailbox_id",
     "created_at",
   ],
   mailbox_secrets: [

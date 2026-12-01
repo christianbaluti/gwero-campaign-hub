@@ -16,11 +16,11 @@ const config = {
     clientSecret: "GOOGLE_OAUTH_CLIENT_SECRET",
   },
   microsoft: {
-    authorize: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
-    token: "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+    authorize: "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/authorize",
+    token: "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token",
     profile: "https://graph.microsoft.com/v1.0/me",
     scopes:
-      "openid email profile offline_access User.Read Mail.Read Mail.Send OnlineMeetings.ReadWrite",
+      "openid email profile offline_access User.Read Mail.Read Mail.Send Mail.Read.Shared Mail.Send.Shared OnlineMeetings.ReadWrite",
     clientId: "MICROSOFT_OAUTH_CLIENT_ID",
     clientSecret: "MICROSOFT_OAUTH_CLIENT_SECRET",
   },
@@ -35,11 +35,19 @@ async function env(provider: OAuthProvider) {
   const clientSecret = await getSecret(
     provider === "google" ? "google_oauth_client_secret" : "microsoft_oauth_client_secret",
   );
-  if (!clientId || !clientSecret)
+  const tenantId =
+    provider === "microsoft" ? await getSecret("microsoft_oauth_tenant_id") : undefined;
+  if (!clientId || !clientSecret || (provider === "microsoft" && !tenantId))
     throw new Error(
       `${provider === "google" ? "Google" : "Microsoft"} OAuth is not configured on the server.`,
     );
-  return { ...item, clientId, clientSecret };
+  return {
+    ...item,
+    authorize: item.authorize.replace("{tenant}", tenantId || "common"),
+    token: item.token.replace("{tenant}", tenantId || "common"),
+    clientId,
+    clientSecret,
+  };
 }
 export async function beginMailOAuth(provider: OAuthProvider, request: Request) {
   await requireUser();
@@ -132,7 +140,10 @@ export async function finishMailOAuth(provider: OAuthProvider, request: Request)
   const mailboxId = existing?.id || randomUUID();
   if (existing) {
     await db.execute(
-      `UPDATE mailboxes SET name=?,from_name=?,provider=?,last_status=? WHERE id=? AND created_by=?`,
+      `UPDATE mailboxes SET name=?,from_name=?,provider=?,account_kind='user',
+         oauth_parent_mailbox_id=NULL,smtp_host=NULL,smtp_port=NULL,smtp_secure=FALSE,
+         smtp_username=NULL,imap_host=NULL,imap_port=NULL,imap_username=NULL,last_status=?
+       WHERE id=? AND created_by=?`,
       [
         profile.name || email,
         profile.name || null,
@@ -144,8 +155,9 @@ export async function finishMailOAuth(provider: OAuthProvider, request: Request)
     );
   } else {
     await db.execute(
-      `INSERT INTO mailboxes (id,name,from_email,from_name,provider,last_status,created_by)
-       VALUES (?,?,?,?,?,?,?)`,
+      `INSERT INTO mailboxes
+         (id,name,from_email,from_name,provider,account_kind,last_status,created_by)
+       VALUES (?,?,?,?,?,'user',?,?)`,
       [
         mailboxId,
         profile.name || email,
@@ -160,6 +172,8 @@ export async function finishMailOAuth(provider: OAuthProvider, request: Request)
   await serverDb.from("mailbox_secrets").upsert(
     {
       mailbox_id: mailboxId,
+      smtp_password: null,
+      imap_password: null,
       oauth_access_token: tokens.access_token,
       oauth_refresh_token: tokens.refresh_token || null,
       oauth_expires_at: new Date(Date.now() + (tokens.expires_in || 3600) * 1000).toISOString(),

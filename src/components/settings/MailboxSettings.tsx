@@ -2,7 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Mail, Pencil, Plus, Send, Share2, Trash2, Wifi } from "lucide-react";
+import { Mail, Mails, Pencil, Plus, Send, Share2, Trash2, Wifi } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmAction } from "@/components/ConfirmAction";
 import { MailProviderLogo } from "@/components/settings/MailProviderLogo";
@@ -29,6 +29,7 @@ import { saveMailboxCredentials, testMailbox } from "@/lib/crm.functions";
 import {
   deleteMailbox,
   getEmailIdentityWorkspace,
+  saveSharedMicrosoftMailbox,
   saveMailbox,
   setDefaultMailbox,
   setMailboxUserAccess,
@@ -64,6 +65,13 @@ export function MailboxSettings({ setupRequired = false }: { setupRequired?: boo
   const [sharing, setSharing] = useState<Row | null>(null);
   const [profileEditing, setProfileEditing] = useState<Row | null>(null);
   const [profileForm, setProfileForm] = useState({ name: "", fromName: "" });
+  const [sharedOpen, setSharedOpen] = useState(false);
+  const [sharedForm, setSharedForm] = useState({
+    sourceMailboxId: "",
+    email: "",
+    name: "",
+    fromName: "",
+  });
   const [shareUserId, setShareUserId] = useState("");
   const { data: workspace } = useQuery({
     queryKey: ["email-identity-workspace"],
@@ -93,6 +101,12 @@ export function MailboxSettings({ setupRequired = false }: { setupRequired?: boo
     });
   }, [readyOwnedCount, setupRequired, workspace, router]);
   const selectedProvider = providerById(providerId);
+  const microsoftUserMailboxes = mailboxes.filter(
+    (mailbox) =>
+      mailbox["is_owner"] &&
+      mailbox["provider"] === "outlook" &&
+      mailbox["account_kind"] !== "shared",
+  );
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["email-identity-workspace"] });
     void qc.invalidateQueries({ queryKey: ["auth-status"] });
@@ -209,10 +223,18 @@ export function MailboxSettings({ setupRequired = false }: { setupRequired?: boo
             Your accounts and accounts shared with you for sending.
           </p>
         </div>
-        <Button onClick={() => setWizardOpen(true)}>
-          <Plus className="mr-2 size-4" />
-          Add email account
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {microsoftUserMailboxes.length ? (
+            <Button variant="outline" onClick={() => setSharedOpen(true)}>
+              <Mails className="mr-2 size-4" />
+              Add Microsoft shared mailbox
+            </Button>
+          ) : null}
+          <Button onClick={() => setWizardOpen(true)}>
+            <Plus className="mr-2 size-4" />
+            Add email account
+          </Button>
+        </div>
       </div>
       <div className="grid gap-3">
         {mailboxes.map((mailbox) => {
@@ -231,6 +253,9 @@ export function MailboxSettings({ setupRequired = false }: { setupRequired?: boo
                       {owner ? "Mine" : "Shared with me"}
                     </Badge>
                     {mailbox["is_default"] ? <Badge variant="outline">Default</Badge> : null}
+                    {mailbox["account_kind"] === "shared" ? (
+                      <Badge variant="outline">Microsoft shared mailbox</Badge>
+                    ) : null}
                   </div>
                   <p className="truncate text-sm text-muted-foreground">
                     {String(mailbox["from_email"])}
@@ -516,6 +541,88 @@ export function MailboxSettings({ setupRequired = false }: { setupRequired?: boo
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={sharedOpen} onOpenChange={setSharedOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Microsoft 365 shared mailbox</DialogTitle>
+            <DialogDescription>
+              Use a connected Microsoft user account that has Full Access and Send As permission for
+              this mailbox. Gwero stores no extra password or duplicate OAuth secret.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Connected Microsoft user account</Label>
+              <Select
+                value={sharedForm.sourceMailboxId}
+                onValueChange={(sourceMailboxId) =>
+                  setSharedForm((current) => ({ ...current, sourceMailboxId }))
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Choose the delegated user" />
+                </SelectTrigger>
+                <SelectContent>
+                  {microsoftUserMailboxes.map((mailbox) => (
+                    <SelectItem key={String(mailbox["id"])} value={String(mailbox["id"])}>
+                      {String(mailbox["from_email"])}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Shared mailbox email</Label>
+              <Input
+                type="email"
+                value={sharedForm.email}
+                placeholder="sales@example.com"
+                onChange={(event) =>
+                  setSharedForm((current) => ({ ...current, email: event.target.value }))
+                }
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Account name</Label>
+                <Input
+                  value={sharedForm.name}
+                  placeholder="Sales"
+                  onChange={(event) =>
+                    setSharedForm((current) => ({ ...current, name: event.target.value }))
+                  }
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Sender name</Label>
+                <Input
+                  value={sharedForm.fromName}
+                  placeholder="Gwero Sales"
+                  onChange={(event) =>
+                    setSharedForm((current) => ({ ...current, fromName: event.target.value }))
+                  }
+                />
+              </div>
+            </div>
+            <Button
+              disabled={!sharedForm.sourceMailboxId || !sharedForm.email.trim()}
+              onClick={async () => {
+                try {
+                  await saveSharedMicrosoftMailbox({ data: sharedForm });
+                  toast.success("Microsoft shared mailbox connected.");
+                  setSharedOpen(false);
+                  setSharedForm({ sourceMailboxId: "", email: "", name: "", fromName: "" });
+                  refresh();
+                } catch (error) {
+                  toast.error((error as Error).message);
+                }
+              }}
+            >
+              Verify and add shared mailbox
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
       <Dialog

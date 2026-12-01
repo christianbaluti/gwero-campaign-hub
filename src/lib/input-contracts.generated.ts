@@ -1391,6 +1391,15 @@ export const inputContracts = {
     },
   },
   saveProviderSecrets: { index: { kind: "string" }, kind: "object", properties: {} },
+  saveSharedMicrosoftMailbox: {
+    kind: "object",
+    properties: {
+      email: { contract: { kind: "string" }, optional: false },
+      fromName: { contract: { kind: "string" }, optional: true },
+      name: { contract: { kind: "string" }, optional: true },
+      sourceMailboxId: { contract: { kind: "string" }, optional: false },
+    },
+  },
   saveSignature: {
     kind: "object",
     properties: {

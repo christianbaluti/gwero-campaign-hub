@@ -3,6 +3,7 @@ import { gatewayFetch } from "./crm.functions";
 import { getPool, serverDb } from "./db.server";
 import { buildMime } from "./mime.server";
 import { smtpSend } from "./smtp.server";
+import { microsoftMailboxPath } from "./microsoft-mailbox.server";
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (character) => {
@@ -34,10 +35,13 @@ export async function sendPendingNotificationEmails(options?: {
     .limit(1)
     .maybeSingle();
   if (!mailbox) return { sent: 0, skipped: "No sending account configured" };
+  const oauthParentMailboxId = (
+    mailbox as typeof mailbox & { oauth_parent_mailbox_id?: string | null }
+  ).oauth_parent_mailbox_id;
   const { data: secret } = await serverDb
     .from("mailbox_secrets")
     .select("*")
-    .eq("mailbox_id", mailbox.id)
+    .eq("mailbox_id", oauthParentMailboxId || mailbox.id)
     .maybeSingle();
   const notificationIds = [...new Set(options?.notificationIds || [])].filter(Boolean);
   if (options?.notificationIds && !notificationIds.length) return { sent: 0 };
@@ -139,17 +143,22 @@ export async function sendPendingNotificationEmails(options?: {
           });
           if (!response.ok) throw new Error(await response.text());
         } else {
-          const response = await gatewayFetch("outlook", secret, "/me/sendMail", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              message: {
-                subject: row.title,
-                body: { contentType: "HTML", content: html },
-                toRecipients: [{ emailAddress: { address: row.email } }],
-              },
-            }),
-          });
+          const response = await gatewayFetch(
+            "outlook",
+            secret,
+            microsoftMailboxPath(mailbox as never, "/sendMail"),
+            {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                message: {
+                  subject: row.title,
+                  body: { contentType: "HTML", content: html },
+                  toRecipients: [{ emailAddress: { address: row.email } }],
+                },
+              }),
+            },
+          );
           if (!response.ok) throw new Error(await response.text());
         }
       }

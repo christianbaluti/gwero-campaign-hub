@@ -7,6 +7,7 @@ import { buildMime } from "./mime.server";
 import { htmlToText, personalize, type ProspectLike } from "./personalize";
 import { smtpSend } from "./smtp.server";
 import { campaignTrackingToken } from "./campaign-tracking-security";
+import { microsoftMailboxPath } from "./microsoft-mailbox.server";
 
 type CampaignRow = {
   id: string;
@@ -65,6 +66,8 @@ type MailboxRow = {
   smtp_port: number | null;
   smtp_secure: number;
   smtp_username: string | null;
+  account_kind: string | null;
+  oauth_parent_mailbox_id: string | null;
 };
 
 type SecretRow = {
@@ -216,25 +219,30 @@ async function deliverEmail(
         throw Object.assign(new Error(await response.text()), { definitiveRejection: true });
     } else {
       if (!secret) throw new Error("Sending-account credentials are missing.");
-      const response = await gatewayFetch("outlook", secret, "/me/sendMail", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          message: {
-            subject,
-            body: { contentType: "HTML", content: html },
-            toRecipients: [{ emailAddress: { address: email } }],
-            ccRecipients: cc.map((address) => ({ emailAddress: { address } })),
-            bccRecipients: bcc.map((address) => ({ emailAddress: { address } })),
-            attachments: attachments.map((attachment) => ({
-              "@odata.type": "#microsoft.graph.fileAttachment",
-              name: attachment.filename,
-              contentType: attachment.contentType,
-              contentBytes: Buffer.from(attachment.content).toString("base64"),
-            })),
-          },
-        }),
-      });
+      const response = await gatewayFetch(
+        "outlook",
+        secret,
+        microsoftMailboxPath(mailbox, "/sendMail"),
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            message: {
+              subject,
+              body: { contentType: "HTML", content: html },
+              toRecipients: [{ emailAddress: { address: email } }],
+              ccRecipients: cc.map((address) => ({ emailAddress: { address } })),
+              bccRecipients: bcc.map((address) => ({ emailAddress: { address } })),
+              attachments: attachments.map((attachment) => ({
+                "@odata.type": "#microsoft.graph.fileAttachment",
+                name: attachment.filename,
+                contentType: attachment.contentType,
+                contentBytes: Buffer.from(attachment.content).toString("base64"),
+              })),
+            },
+          }),
+        },
+      );
       if (!response.ok)
         throw Object.assign(new Error(await response.text()), { definitiveRejection: true });
     }
@@ -292,7 +300,12 @@ async function processCampaign(campaign: CampaignRow, remaining: number) {
   const db = getPool();
   const [mailboxRows, secretRows, stepRows, sentTodayRows] = await Promise.all([
     db.execute("SELECT * FROM mailboxes WHERE id = ? LIMIT 1", [campaign.mailbox_id]),
-    db.execute("SELECT * FROM mailbox_secrets WHERE mailbox_id = ? LIMIT 1", [campaign.mailbox_id]),
+    db.execute(
+      `SELECT s.* FROM mailboxes m
+        JOIN mailbox_secrets s ON s.mailbox_id = COALESCE(m.oauth_parent_mailbox_id,m.id)
+       WHERE m.id = ? LIMIT 1`,
+      [campaign.mailbox_id],
+    ),
     db.execute(
       "SELECT * FROM campaign_steps WHERE campaign_id = ? AND is_active = TRUE ORDER BY step_order ASC",
       [campaign.id],
