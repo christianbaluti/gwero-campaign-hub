@@ -1,4 +1,4 @@
-import { validateAttachmentBytes } from "./attachment-policy";
+import { validateAttachmentBytes, validateAttachmentSize } from "./attachment-policy";
 import { randomUUID } from "node:crypto";
 import { getPool } from "./db.server";
 
@@ -6,7 +6,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function saveAttachment(campaignId: string, file: File, userId: string) {
   if (!uuid.test(campaignId)) throw new Error("Invalid campaign ID");
-  if (file.size > 20 * 1024 * 1024) throw new Error("Attachment exceeds 20 MB");
+  validateAttachmentSize(file.size);
   const bytes = new Uint8Array(await file.arrayBuffer());
   const contentType = validateAttachmentBytes(file.name, bytes);
   const fileId = randomUUID();
@@ -27,7 +27,7 @@ export async function saveAttachmentBuffer(
   uploadedBy?: string,
 ) {
   if (!uuid.test(ownerId)) throw new Error("Invalid attachment owner ID");
-  if (content.byteLength > 20 * 1024 * 1024) throw new Error("Attachment exceeds 20 MB");
+  validateAttachmentSize(content.byteLength);
   const fileId = randomUUID();
   const path = `${ownerId}/${fileId}`;
   await getPool().execute(

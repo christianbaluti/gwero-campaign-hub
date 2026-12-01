@@ -1,7 +1,14 @@
-export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
+export const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
+export const MAX_ATTACHMENT_REQUEST_BYTES = MAX_ATTACHMENT_BYTES + 1024 * 1024;
+export const ATTACHMENT_LIMIT_LABEL = "100 MB";
+
+export function validateAttachmentSize(size: number) {
+  if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_ATTACHMENT_BYTES)
+    throw new Error(`Choose a file up to ${ATTACHMENT_LIMIT_LABEL}`);
+}
+
 export function validateAttachmentBytes(name: string, bytes: Uint8Array): string {
-  if (!bytes.length || bytes.length > MAX_ATTACHMENT_BYTES)
-    throw new Error("Choose a file up to 20 MB");
+  validateAttachmentSize(bytes.length);
   const ext = name.split(".").pop()?.toLowerCase();
   const starts = (signature: number[]) => signature.every((v, i) => bytes[i] === v);
   const allowed: Record<string, [string, boolean]> = {

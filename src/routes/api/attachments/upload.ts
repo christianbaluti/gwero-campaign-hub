@@ -3,6 +3,8 @@ export const Route = createFileRoute("/api/attachments/upload")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const { ATTACHMENT_LIMIT_LABEL, MAX_ATTACHMENT_REQUEST_BYTES } =
+          await import("@/lib/attachment-policy");
         const { currentUser } = await import("@/lib/auth.server");
         if (!(await currentUser()))
           return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -10,9 +12,12 @@ export const Route = createFileRoute("/api/attachments/upload")({
         const expected = new URL(process.env["APP_URL"] || request.url).origin;
         if (origin !== expected || request.headers.get("sec-fetch-site") === "cross-site")
           return Response.json({ error: "Origin rejected" }, { status: 403 });
-        const limit = 21 * 1024 * 1024;
+        const limit = MAX_ATTACHMENT_REQUEST_BYTES;
         if (Number(request.headers.get("content-length") || 0) > limit)
-          return Response.json({ error: "File too large" }, { status: 413 });
+          return Response.json(
+            { error: `File is larger than ${ATTACHMENT_LIMIT_LABEL}` },
+            { status: 413 },
+          );
         try {
           const chunks: Uint8Array[] = [];
           let size = 0;
@@ -24,7 +29,10 @@ export const Route = createFileRoute("/api/attachments/upload")({
             size += value.length;
             if (size > limit) {
               await reader.cancel();
-              return Response.json({ error: "File too large" }, { status: 413 });
+              return Response.json(
+                { error: `File is larger than ${ATTACHMENT_LIMIT_LABEL}` },
+                { status: 413 },
+              );
             }
             chunks.push(value);
           }
