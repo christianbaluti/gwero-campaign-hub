@@ -127,6 +127,7 @@ function SettingsPage() {
     google_oauth_client_secret: "Google OAuth client secret",
     microsoft_oauth_client_id: "Microsoft OAuth client ID",
     microsoft_oauth_client_secret: "Microsoft OAuth client secret",
+    microsoft_oauth_tenant_id: "Microsoft tenant ID",
     bidaf_api_token: "BidAF API token",
   };
   return (
@@ -217,7 +218,10 @@ function SettingsPage() {
             configured={data.configured.bidaf}
             emailConfigured={{
               google: data.configured.googleId && data.configured.googleSecret,
-              microsoft: data.configured.microsoftId && data.configured.microsoftSecret,
+              microsoft:
+                data.configured.microsoftId &&
+                data.configured.microsoftSecret &&
+                data.configured.microsoftTenant,
             }}
             refresh={() => qc.invalidateQueries({ queryKey: ["settings-overview"] })}
           />
@@ -251,6 +255,7 @@ function IntegrationsTab({
     google_oauth_client_secret: "",
     microsoft_oauth_client_id: "",
     microsoft_oauth_client_secret: "",
+    microsoft_oauth_tenant_id: "",
   });
   const [form, setForm] = useState({
     origin: initial["bidaf_origin"] || "https://bidaf.africa",
@@ -299,6 +304,7 @@ function IntegrationsTab({
         google_oauth_client_secret: "",
         microsoft_oauth_client_id: "",
         microsoft_oauth_client_secret: "",
+        microsoft_oauth_tenant_id: "",
       });
       refresh();
     },
@@ -414,6 +420,16 @@ function IntegrationsTab({
               placeholder={emailConfigured.google ? "Leave blank to keep current" : ""}
             />
             <Field
+              label="Microsoft tenant ID"
+              value={emailApps.microsoft_oauth_tenant_id}
+              onChange={(value) =>
+                setEmailApps((current) => ({ ...current, microsoft_oauth_tenant_id: value }))
+              }
+              placeholder={
+                emailConfigured.microsoft ? "Leave blank to keep current" : "Directory (tenant) ID"
+              }
+            />
+            <Field
               label={
                 emailConfigured.microsoft ? "Replace Microsoft client ID" : "Microsoft client ID"
               }
@@ -438,8 +454,8 @@ function IntegrationsTab({
             />
             <p className="text-sm text-muted-foreground md:col-span-2">
               Register the callback URLs <code>/api/oauth/google/callback</code> and{" "}
-              <code>/api/oauth/microsoft/callback</code> at the providers. Secrets are encrypted at
-              rest.
+              <code>/api/oauth/microsoft/callback</code> at the providers. Microsoft is pinned to
+              the configured tenant. Secrets are encrypted at rest.
             </p>
             <Button
               className="md:w-fit"

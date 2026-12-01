@@ -99,8 +99,12 @@ export const saveMeeting = createServerFn({ method: "POST" })
       const expected = data.provider === "google_meet" ? "gmail" : "outlook";
       if (mailbox["provider"] !== expected)
         throw new Error(`Choose a ${expected === "gmail" ? "Google" : "Microsoft"} account.`);
+      if (data.provider === "microsoft_teams" && mailbox["account_kind"] === "shared")
+        throw new Error("Choose a licensed Microsoft user mailbox for Teams meetings.");
       const [secretRows] = await pool.execute(
-        "SELECT * FROM mailbox_secrets WHERE mailbox_id = ? LIMIT 1",
+        `SELECT s.* FROM mailboxes m
+          JOIN mailbox_secrets s ON s.mailbox_id=COALESCE(m.oauth_parent_mailbox_id,m.id)
+         WHERE m.id=? LIMIT 1`,
         [data.mailboxId],
       );
       const secret = (

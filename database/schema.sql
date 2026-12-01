@@ -29,6 +29,9 @@ CREATE TABLE IF NOT EXISTS mailboxes (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 ALTER TABLE mailboxes ADD COLUMN IF NOT EXISTS created_by CHAR(36) NULL;
+ALTER TABLE mailboxes ADD COLUMN IF NOT EXISTS account_kind VARCHAR(20) NOT NULL DEFAULT 'user';
+ALTER TABLE mailboxes ADD COLUMN IF NOT EXISTS oauth_parent_mailbox_id CHAR(36) NULL;
+ALTER TABLE mailboxes ADD INDEX IF NOT EXISTS mailboxes_oauth_parent_idx (oauth_parent_mailbox_id);
 
 CREATE TABLE IF NOT EXISTS mailbox_secrets (
   mailbox_id CHAR(36) PRIMARY KEY, smtp_password TEXT, imap_password TEXT, oauth_access_token TEXT,

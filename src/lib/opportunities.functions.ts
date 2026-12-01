@@ -1023,9 +1023,12 @@ export const submitOpportunity = createServerFn({ method: "POST" })
         context.user,
       )) as SerializableRecord;
       const storedSecret = rows<SerializableRecord>(
-        await db.query("SELECT * FROM mailbox_secrets WHERE mailbox_id = ? LIMIT 1", [
-          data.mailboxId,
-        ]),
+        await db.query(
+          `SELECT s.* FROM mailboxes m
+            JOIN mailbox_secrets s ON s.mailbox_id=COALESCE(m.oauth_parent_mailbox_id,m.id)
+           WHERE m.id=? LIMIT 1`,
+          [data.mailboxId],
+        ),
       )[0];
       const secret = storedSecret ? decryptMailboxRow(storedSecret) : undefined;
       if (!mailbox) throw new Error("Sending account not found.");
@@ -1134,24 +1137,32 @@ export const submitOpportunity = createServerFn({ method: "POST" })
         if (!response.ok) throw new Error("Gmail could not send this submission.");
       } else {
         const { gatewayFetch } = await import("./crm.functions");
-        const response = await gatewayFetch(provider, secret as never, "/me/sendMail", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            message: {
-              subject: data.subject,
-              body: { contentType: "HTML", content: signedBody.html },
-              toRecipients: [{ emailAddress: { address: data.recipientEmail } }],
-              ccRecipients: splitEmails(data.cc).map((address) => ({ emailAddress: { address } })),
-              attachments: attachments.map((file) => ({
-                "@odata.type": "#microsoft.graph.fileAttachment",
-                name: file.filename,
-                contentType: file.contentType,
-                contentBytes: Buffer.from(file.content).toString("base64"),
-              })),
-            },
-          }),
-        });
+        const { microsoftMailboxPath } = await import("./microsoft-mailbox.server");
+        const response = await gatewayFetch(
+          provider,
+          secret as never,
+          microsoftMailboxPath(mailbox as never, "/sendMail"),
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              message: {
+                subject: data.subject,
+                body: { contentType: "HTML", content: signedBody.html },
+                toRecipients: [{ emailAddress: { address: data.recipientEmail } }],
+                ccRecipients: splitEmails(data.cc).map((address) => ({
+                  emailAddress: { address },
+                })),
+                attachments: attachments.map((file) => ({
+                  "@odata.type": "#microsoft.graph.fileAttachment",
+                  name: file.filename,
+                  contentType: file.contentType,
+                  contentBytes: Buffer.from(file.content).toString("base64"),
+                })),
+              },
+            }),
+          },
+        );
         if (!response.ok) throw new Error("Microsoft 365 could not send this submission.");
       }
     }

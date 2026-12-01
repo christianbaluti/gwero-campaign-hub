@@ -16,6 +16,8 @@ export type AccessibleMailbox = {
   imap_port: number | null;
   imap_username: string | null;
   created_by: string | null;
+  account_kind: string | null;
+  oauth_parent_mailbox_id: string | null;
   can_send: boolean | null;
   can_manage: boolean | null;
   is_default: boolean | null;

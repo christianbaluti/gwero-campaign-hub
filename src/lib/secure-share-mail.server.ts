@@ -3,6 +3,7 @@ import type { Pool } from "mysql2/promise";
 import { gatewayFetch } from "./crm.functions";
 import { buildMime } from "./mime.server";
 import { smtpSend } from "./smtp.server";
+import { microsoftMailboxPath } from "./microsoft-mailbox.server";
 
 type Mailbox = {
   id: string;
@@ -13,6 +14,8 @@ type Mailbox = {
   smtp_port: number | null;
   smtp_secure: boolean;
   smtp_username: string | null;
+  account_kind: string | null;
+  oauth_parent_mailbox_id: string | null;
 };
 type Secret = {
   mailbox_id: string;
@@ -39,7 +42,9 @@ export async function sendSecureShareEmail(
   const mailbox = (mailboxRows as Mailbox[])[0];
   if (!mailbox) throw new Error("The secure share sending account is unavailable.");
   const [secretRows] = await db.execute(
-    "SELECT * FROM mailbox_secrets WHERE mailbox_id=? LIMIT 1",
+    `SELECT s.* FROM mailboxes m
+      JOIN mailbox_secrets s ON s.mailbox_id=COALESCE(m.oauth_parent_mailbox_id,m.id)
+     WHERE m.id=? LIMIT 1`,
     [input.mailboxId],
   );
   const stored = (secretRows as Secret[])[0];
@@ -85,16 +90,21 @@ export async function sendSecureShareEmail(
     if (!response.ok) throw new Error(await response.text());
     return;
   }
-  const response = await gatewayFetch("outlook", secret, "/me/sendMail", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      message: {
-        subject: input.subject,
-        body: { contentType: "HTML", content: input.html },
-        toRecipients: [{ emailAddress: { address: input.to } }],
-      },
-    }),
-  });
+  const response = await gatewayFetch(
+    "outlook",
+    secret,
+    microsoftMailboxPath(mailbox, "/sendMail"),
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        message: {
+          subject: input.subject,
+          body: { contentType: "HTML", content: input.html },
+          toRecipients: [{ emailAddress: { address: input.to } }],
+        },
+      }),
+    },
+  );
   if (!response.ok) throw new Error(await response.text());
 }

@@ -4,6 +4,7 @@ import { deadlineFetch } from "./request-deadline";
 import { createServerFn } from "@tanstack/react-start";
 import { personalize, htmlToText } from "./personalize";
 import { authMiddleware, permissionMiddleware } from "./auth.middleware";
+import { loadOAuthSecret, microsoftMailboxPath } from "./microsoft-mailbox.server";
 
 type Json = Record<string, unknown>;
 
@@ -39,9 +40,11 @@ export async function gatewayFetch(
       google ? "google_oauth_client_secret" : "microsoft_oauth_client_secret",
     );
     if (!clientId || !clientSecret) throw new Error("OAuth server credentials are missing.");
+    const tenantId = google ? null : await getSecret("microsoft_oauth_tenant_id");
+    if (!google && !tenantId) throw new Error("Microsoft OAuth tenant is missing.");
     const tokenUrl = google
       ? "https://oauth2.googleapis.com/token"
-      : "https://login.microsoftonline.com/common/oauth2/v2.0/token";
+      : `https://login.microsoftonline.com/${encodeURIComponent(tenantId!)}/oauth2/v2.0/token`;
     const body = new URLSearchParams({
       client_id: clientId,
       client_secret: clientSecret,
@@ -51,7 +54,7 @@ export async function gatewayFetch(
     if (!google)
       body.set(
         "scope",
-        "openid email profile offline_access User.Read Mail.Read Mail.Send OnlineMeetings.ReadWrite",
+        "openid email profile offline_access User.Read Mail.Read Mail.Send Mail.Read.Shared Mail.Send.Shared OnlineMeetings.ReadWrite",
       );
     const refreshed = await deadlineFetch(tokenUrl, {
       method: "POST",
@@ -158,16 +161,12 @@ export const testMailbox = createServerFn({ method: "POST" })
         results.push("Inbox (IMAP) works");
       }
     } else {
-      const { data: secret } = await db
-        .from("mailbox_secrets")
-        .select("*")
-        .eq("mailbox_id", mailbox.id)
-        .maybeSingle();
+      const secret = await loadOAuthSecret(pool, mailbox);
       if (!secret) throw new Error("OAuth credentials not found. Reconnect this account.");
       const path =
         mailbox.provider === "google" || mailbox.provider === "gmail"
           ? "/gmail/v1/users/me/profile"
-          : "/me";
+          : microsoftMailboxPath(mailbox, "/mailFolders/inbox?$select=id,displayName");
       const response = await gatewayFetch(mailbox.provider, secret, path);
       if (!response.ok) throw new Error("Connected account check failed.");
       results.push("OAuth connection works");
@@ -289,11 +288,13 @@ export const sendProspectEmail = createServerFn({ method: "POST" })
     const { requireMailboxAccess, applyActiveEmailSignature } =
       await import("./email-identity.server");
     const mailbox = await requireMailboxAccess(getPool(), data.mailboxId, context.user);
-    const { data: secret } = await db
+    const { data: smtpSecret } = await db
       .from("mailbox_secrets")
       .select("*")
       .eq("mailbox_id", mailbox.id)
       .maybeSingle();
+    const secret =
+      mailbox.provider === "smtp" ? smtpSecret : await loadOAuthSecret(getPool(), mailbox as never);
     const subject = data.subject.trim();
     const body = data.body.trim();
     if (!subject || !body) throw new Error("Add both a subject and message.");
@@ -366,23 +367,28 @@ export const sendProspectEmail = createServerFn({ method: "POST" })
       if (!response.ok)
         throw new Error("Gmail could not send this message. Reconnect the mailbox and try again.");
     } else {
-      const response = await gatewayFetch("outlook", secret!, "/me/sendMail", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          message: {
-            subject,
-            body: { contentType: "HTML", content: html },
-            toRecipients: [{ emailAddress: { address: contact.email } }],
-            attachments: attachments.map((attachment) => ({
-              "@odata.type": "#microsoft.graph.fileAttachment",
-              name: attachment.filename,
-              contentType: attachment.contentType,
-              contentBytes: Buffer.from(attachment.content).toString("base64"),
-            })),
-          },
-        }),
-      });
+      const response = await gatewayFetch(
+        "outlook",
+        secret!,
+        microsoftMailboxPath(mailbox as never, "/sendMail"),
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            message: {
+              subject,
+              body: { contentType: "HTML", content: html },
+              toRecipients: [{ emailAddress: { address: contact.email } }],
+              attachments: attachments.map((attachment) => ({
+                "@odata.type": "#microsoft.graph.fileAttachment",
+                name: attachment.filename,
+                contentType: attachment.contentType,
+                contentBytes: Buffer.from(attachment.content).toString("base64"),
+              })),
+            },
+          }),
+        },
+      );
       if (!response.ok)
         throw new Error(
           "Microsoft 365 could not send this message. Reconnect the mailbox and try again.",
@@ -459,11 +465,15 @@ export const syncReplies = createServerFn({ method: "POST" })
         attachments: Array<{ name: string; type: string; data: string }>;
       }> = [];
       try {
-        const { data: secret } = await db
+        const { data: smtpSecret } = await db
           .from("mailbox_secrets")
           .select("*")
           .eq("mailbox_id", mailbox.id)
           .maybeSingle();
+        const secret =
+          mailbox.provider === "smtp"
+            ? smtpSecret
+            : await loadOAuthSecret(getPool(), mailbox as never);
         if (mailbox.provider === "smtp") {
           if (!mailbox.imap_host) continue;
           const { imapFetchRecent } = await import("./imap.server");
@@ -547,7 +557,10 @@ export const syncReplies = createServerFn({ method: "POST" })
           const res = await gatewayFetch(
             "outlook",
             secret!,
-            "/me/mailFolders/inbox/messages?$top=50&$select=id,subject,from,body,bodyPreview,receivedDateTime&$expand=attachments($select=name,contentType,size,contentBytes)",
+            microsoftMailboxPath(
+              mailbox as never,
+              "/mailFolders/inbox/messages?$top=50&$select=id,subject,from,body,bodyPreview,receivedDateTime&$expand=attachments($select=name,contentType,size,contentBytes)",
+            ),
           );
           if (!res.ok) throw new Error(await res.text());
           const list = (await res.json()) as {

@@ -33,6 +33,7 @@ const providerSecretKeys = new Set([
   "google_oauth_client_secret",
   "microsoft_oauth_client_id",
   "microsoft_oauth_client_secret",
+  "microsoft_oauth_tenant_id",
   "bidaf_api_token",
 ]);
 
@@ -79,6 +80,7 @@ export const getSettingsOverview = createServerFn({ method: "GET" })
           googleSecret: false,
           microsoftId: false,
           microsoftSecret: false,
+          microsoftTenant: false,
           bidaf: false,
         },
         unreadableSecrets: [],
@@ -90,6 +92,7 @@ export const getSettingsOverview = createServerFn({ method: "GET" })
       "google_oauth_client_secret",
       "microsoft_oauth_client_id",
       "microsoft_oauth_client_secret",
+      "microsoft_oauth_tenant_id",
       "bidaf_api_token",
     ] as const;
     const [settings, templates, roles, permissions, rolePermissions, users, secretStatuses] =
@@ -121,6 +124,7 @@ export const getSettingsOverview = createServerFn({ method: "GET" })
           googleSecret: secretStatus["google_oauth_client_secret"] === "configured",
           microsoftId: secretStatus["microsoft_oauth_client_id"] === "configured",
           microsoftSecret: secretStatus["microsoft_oauth_client_secret"] === "configured",
+          microsoftTenant: secretStatus["microsoft_oauth_tenant_id"] === "configured",
           bidaf: secretStatus["bidaf_api_token"] === "configured",
         },
         unreadableSecrets: secretKeys.filter((key) => secretStatus[key] === "unreadable"),

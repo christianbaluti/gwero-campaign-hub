@@ -3,6 +3,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "./auth.middleware";
 import { cleanEmailHtml, requireMailboxAccess } from "./email-identity.server";
 import { mayResumeMailboxSetup } from "./mailbox-policy";
+import { gatewayFetch } from "./crm.functions";
+import { loadOAuthSecret } from "./microsoft-mailbox.server";
 
 const permission = authMiddleware;
 
@@ -24,11 +26,12 @@ export const getEmailIdentityWorkspace = createServerFn({ method: "GET" })
       googleSecret,
       microsoftId,
       microsoftSecret,
+      microsoftTenant,
     ] = await Promise.all([
       db.execute(
         `SELECT m.id, m.name, m.from_email, m.from_name, m.provider, m.smtp_host, m.smtp_port,
                 m.smtp_secure, m.smtp_username, m.imap_host, m.imap_port, m.imap_username,
-                m.last_status, m.created_by, ma.can_send,
+                m.last_status, m.created_by, m.account_kind, m.oauth_parent_mailbox_id, ma.can_send,
                 IF(m.created_by = ?, TRUE, FALSE) AS can_manage,
                 IF(m.created_by = ?, TRUE, FALSE) AS is_owner,
                 ma.is_default,
@@ -58,6 +61,7 @@ export const getEmailIdentityWorkspace = createServerFn({ method: "GET" })
       getSecretStatus("google_oauth_client_secret"),
       getSecretStatus("microsoft_oauth_client_id"),
       getSecretStatus("microsoft_oauth_client_secret"),
+      getSecretStatus("microsoft_oauth_tenant_id"),
     ]);
     return JSON.parse(
       JSON.stringify({
@@ -68,7 +72,10 @@ export const getEmailIdentityWorkspace = createServerFn({ method: "GET" })
         userId: context.user.id,
         providerAvailability: {
           google: googleId === "configured" && googleSecret === "configured",
-          microsoft: microsoftId === "configured" && microsoftSecret === "configured",
+          microsoft:
+            microsoftId === "configured" &&
+            microsoftSecret === "configured" &&
+            microsoftTenant === "configured",
         },
       }),
     );
@@ -193,6 +200,76 @@ export const updateMailboxProfile = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const saveSharedMicrosoftMailbox = createServerFn({ method: "POST" })
+  .middleware([permission])
+  .validator(
+    (data: { sourceMailboxId: string; email: string; name?: string; fromName?: string }) => data,
+  )
+  .handler(async ({ data, context }) => {
+    const db = await pool();
+    const source = await requireMailboxAccess(db, data.sourceMailboxId, context.user, true);
+    if (
+      source.provider !== "outlook" ||
+      source.account_kind === "shared" ||
+      source.oauth_parent_mailbox_id
+    )
+      throw new Error("Choose your connected Microsoft 365 user account.");
+    const email = data.email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email === source.from_email.toLowerCase())
+      throw new Error("Add a different, valid Microsoft 365 shared mailbox address.");
+    const secret = await loadOAuthSecret(db, source);
+    if (!secret) throw new Error("Reconnect the Microsoft 365 user account first.");
+    const probe = await gatewayFetch(
+      "outlook",
+      secret,
+      `/users/${encodeURIComponent(email)}/mailFolders/inbox?$select=id,displayName`,
+    );
+    if (!probe.ok) {
+      if (probe.status === 403)
+        throw new Error(
+          "Microsoft denied access. Grant this user Full Access to the shared mailbox, then try again.",
+        );
+      if (probe.status === 404) throw new Error("Microsoft could not find that shared mailbox.");
+      throw new Error("Microsoft could not verify the shared mailbox. Check its delegation.");
+    }
+    const [existingRows] = await db.execute(
+      "SELECT id, created_by FROM mailboxes WHERE from_email = ? LIMIT 1",
+      [email],
+    );
+    const existing = (existingRows as Array<{ id: string; created_by: string | null }>)[0];
+    if (existing && existing.created_by !== context.user.id)
+      throw new Error(
+        "That mailbox is connected by another Gwero user. Ask that person to share sending access.",
+      );
+    const id = existing?.id || crypto.randomUUID();
+    const name = data.name?.trim() || email;
+    const fromName = data.fromName?.trim() || data.name?.trim() || null;
+    if (existing)
+      await db.execute(
+        `UPDATE mailboxes SET name=?,from_name=?,provider='outlook',account_kind='shared',
+           oauth_parent_mailbox_id=?,smtp_host=NULL,smtp_port=NULL,smtp_secure=FALSE,
+           smtp_username=NULL,imap_host=NULL,imap_port=NULL,imap_username=NULL,
+           last_status='Microsoft 365 shared mailbox verified'
+         WHERE id=? AND created_by=?`,
+        [name, fromName, source.id, id, context.user.id],
+      );
+    else
+      await db.execute(
+        `INSERT INTO mailboxes
+           (id,name,from_email,from_name,provider,account_kind,oauth_parent_mailbox_id,last_status,created_by)
+         VALUES (?,?,?,?,'outlook','shared',?,'Microsoft 365 shared mailbox verified',?)`,
+        [id, name, email, fromName, source.id, context.user.id],
+      );
+    if (existing) await db.execute("DELETE FROM mailbox_secrets WHERE mailbox_id = ?", [id]);
+    await db.execute(
+      `INSERT INTO mailbox_access (mailbox_id,user_id,can_send,can_manage,is_default,granted_by)
+       VALUES (?,?,TRUE,TRUE,FALSE,?)
+       ON DUPLICATE KEY UPDATE can_send=TRUE,can_manage=TRUE`,
+      [id, context.user.id, context.user.id],
+    );
+    return { id };
+  });
+
 export const setMailboxUserAccess = createServerFn({ method: "POST" })
   .middleware([permission])
   .validator((data: { mailboxId: string; userId: string; canSend: boolean; canManage?: boolean }) =>
@@ -236,6 +313,12 @@ export const deleteMailbox = createServerFn({ method: "POST" })
         (mailbox) => mailbox.id !== data.id,
       );
       if (!remaining.length) throw new Error("Keep at least one sending account connected.");
+      const [dependents] = await connection.execute(
+        "SELECT id FROM mailboxes WHERE oauth_parent_mailbox_id = ? LIMIT 1",
+        [data.id],
+      );
+      if ((dependents as Array<{ id: string }>)[0])
+        throw new Error("Remove the linked Microsoft shared mailboxes first.");
       await connection.execute("DELETE FROM mailboxes WHERE id = ? AND created_by = ?", [
         data.id,
         context.user.id,
