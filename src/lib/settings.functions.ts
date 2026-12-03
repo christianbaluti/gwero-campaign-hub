@@ -142,22 +142,27 @@ export const saveSystemSettings = createServerFn({ method: "POST" })
     for (const [setting_key, setting_value] of Object.entries(data.values)) {
       if (!editableSettings.has(setting_key))
         throw new Error("This setting cannot be changed here.");
-      if (setting_key === "ai_base_url" && setting_value)
-        trustedServiceUrl(String(setting_value), {
+      let normalizedValue = setting_value;
+      if (setting_key === "ai_base_url" && setting_value) {
+        const url = trustedServiceUrl(String(setting_value), {
           label: "AI base URL",
           defaultOrigins: ["https://api.openai.com"],
           allowedOriginsEnv: "AI_ALLOWED_ORIGINS",
         });
-      if (setting_key === "bidaf_origin" && setting_value)
-        trustedServiceUrl(String(setting_value), {
+        normalizedValue = url.toString().replace(/\/$/, "");
+      }
+      if (setting_key === "bidaf_origin" && setting_value) {
+        const url = trustedServiceUrl(String(setting_value), {
           label: "BidAF origin",
           defaultOrigins: ["https://bidaf.africa"],
           allowedOriginsEnv: "BIDAF_ALLOWED_ORIGINS",
         });
+        normalizedValue = url.toString().replace(/\/$/, "");
+      }
       const { error } = await db
         .from("system_settings")
         .upsert(
-          { setting_key, setting_group: data.group, setting_value },
+          { setting_key, setting_group: data.group, setting_value: normalizedValue },
           { onConflict: "setting_key" },
         );
       if (error) throw new Error(error.message);

@@ -16,7 +16,9 @@ export function trustedServiceUrl(
 ) {
   let url: URL;
   try {
-    url = new URL(raw);
+    const value = raw.trim();
+    const canonical = /^[a-z][a-z\d+.-]*:\/\//i.test(value) ? value : `https://${value}`;
+    url = new URL(canonical);
   } catch {
     throw new Error(`${options.label} must be a valid HTTPS URL.`);
   }
