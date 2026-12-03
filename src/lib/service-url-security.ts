@@ -52,8 +52,13 @@ export function trustedServiceUrl(
 }
 
 export function trustedOpenAiUrl(raw: string) {
+  const candidate = /^[a-z][a-z\d+.-]*:\/\//i.test(raw.trim())
+    ? raw.trim()
+    : `https://${raw.trim()}`;
+  if (/^https:\/\/api\.openai\.com\.?(?::443)?(?:\/|$)/i.test(candidate))
+    return new URL("https://api.openai.com/v1");
+
   const url = publicHttpsUrl(raw, "AI base URL");
-  if (url.hostname === "api.openai.com" && !url.port) return url;
 
   const allowed = new Set(configuredOrigins("AI_ALLOWED_ORIGINS"));
   if (process.env["NODE_ENV"] === "production" && !allowed.has(url.origin))
