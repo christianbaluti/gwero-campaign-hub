@@ -31,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getEmployeeWorkspace, inviteEmployeeUser, saveEmployee } from "@/lib/employees.functions";
 
 export const Route = createFileRoute("/hr/$id")({ component: EmployeePage });
@@ -142,82 +143,110 @@ function EmployeePage() {
             <Fact label="OS role" value={employee["role_name"] || "Not invited"} />
           </section>
           {query.data?.canInspect ? (
-            <div className="grid gap-5 lg:grid-cols-2">
-              <Panel
-                icon={BriefcaseBusiness}
-                title="Tasks and activities"
-                empty="No assigned tasks."
-              >
-                {(query.data?.tasks as Array<Record<string, unknown>>).map((item) => (
-                  <Row
-                    key={String(item["id"])}
-                    title={String(item["title"])}
-                    detail={`${String(item["status"]).replaceAll("_", " ")} · ${item["due_date"] ? `due ${new Date(String(item["due_date"])).toLocaleDateString()}` : "no due date"}`}
-                  />
-                ))}
-              </Panel>
-              <Panel icon={ShieldCheck} title="Bids and tenders" empty="No assigned tender work.">
-                {(query.data?.tenders as Array<Record<string, unknown>>).map((item) => (
-                  <Row
-                    key={`${item["opportunity_type"]}-${item["opportunity_id"]}-${item["work_item"]}`}
-                    title={String(item["opportunity_title"] || item["opportunity_type"])}
-                    detail={`${String(item["work_item"])} · ${String(item["status"])}`}
-                  />
-                ))}
-              </Panel>
-              <Panel
-                icon={FileText}
-                title="Document access"
-                empty="No documents have been shared with this person."
-              >
-                {(query.data?.documents as Array<Record<string, unknown>>).map((item) => (
-                  <Row
-                    key={String(item["id"])}
-                    title={String(item["title"])}
-                    detail={`${String(item["access_level"])} access`}
-                  />
-                ))}
-              </Panel>
+            <Tabs defaultValue="tasks" className="space-y-4">
+              <div className="overflow-x-auto rounded-xl border bg-card p-1.5">
+                <TabsList className="h-auto min-w-max justify-start bg-muted/70 p-1">
+                  <TabsTrigger value="tasks">Tasks &amp; activity</TabsTrigger>
+                  <TabsTrigger value="tenders">Bids &amp; tenders</TabsTrigger>
+                  <TabsTrigger value="documents">Documents</TabsTrigger>
+                  {query.data?.sensitive ? (
+                    <>
+                      <TabsTrigger value="payroll">Payroll &amp; payslips</TabsTrigger>
+                      <TabsTrigger value="access">Account access</TabsTrigger>
+                    </>
+                  ) : null}
+                </TabsList>
+              </div>
+
+              <TabsContent value="tasks" className="mt-0">
+                <Panel
+                  icon={BriefcaseBusiness}
+                  title="Tasks and activities"
+                  empty="No assigned tasks."
+                >
+                  {(query.data?.tasks as Array<Record<string, unknown>>).map((item) => (
+                    <Row
+                      key={String(item["id"])}
+                      title={String(item["title"])}
+                      detail={`${String(item["status"]).replaceAll("_", " ")} · ${item["due_date"] ? `due ${new Date(String(item["due_date"])).toLocaleDateString()}` : "no due date"}`}
+                    />
+                  ))}
+                </Panel>
+              </TabsContent>
+
+              <TabsContent value="tenders" className="mt-0">
+                <Panel icon={ShieldCheck} title="Bids and tenders" empty="No assigned tender work.">
+                  {(query.data?.tenders as Array<Record<string, unknown>>).map((item) => (
+                    <Row
+                      key={`${item["opportunity_type"]}-${item["opportunity_id"]}-${item["work_item"]}`}
+                      title={String(item["opportunity_title"] || item["opportunity_type"])}
+                      detail={`${String(item["work_item"])} · ${String(item["status"])}`}
+                    />
+                  ))}
+                </Panel>
+              </TabsContent>
+
+              <TabsContent value="documents" className="mt-0">
+                <Panel
+                  icon={FileText}
+                  title="Document access"
+                  empty="No documents have been shared with this person."
+                >
+                  {(query.data?.documents as Array<Record<string, unknown>>).map((item) => (
+                    <Row
+                      key={String(item["id"])}
+                      title={String(item["title"])}
+                      detail={`${String(item["access_level"])} access`}
+                    />
+                  ))}
+                </Panel>
+              </TabsContent>
+
               {query.data?.sensitive ? (
                 <>
-                  <Panel
-                    icon={Wallet}
-                    title="Payroll and payslips"
-                    empty="No payroll items recorded."
-                  >
-                    {(query.data?.payroll as Array<Record<string, unknown>>).map((item) => (
-                      <Row
-                        key={String(item["id"])}
-                        title={String(item["period"])}
-                        detail={`${money(Number(item["net"]), String(item["currency"]))} net · ${String(item["status"])}`}
-                      />
-                    ))}
-                  </Panel>
-                  <Panel icon={Mail} title="Email accounts" empty="No sending accounts shared.">
-                    {(query.data?.mailboxes as Array<Record<string, unknown>>).map((item) => (
-                      <Row
-                        key={String(item["id"])}
-                        title={String(item["from_email"])}
-                        detail={`${String(item["provider"])} · ${item["can_manage"] ? "can manage" : "send only"}`}
-                      />
-                    ))}
-                  </Panel>
-                  <Panel
-                    icon={KeyRound}
-                    title="Portal account access"
-                    empty="No portal accounts associated with this person."
-                  >
-                    {(query.data?.accounts as Array<Record<string, unknown>>).map((item) => (
-                      <Row
-                        key={String(item["id"])}
-                        title={String(item["portal_name"])}
-                        detail={`${String(item["category"])} · ${String(item["status"])}`}
-                      />
-                    ))}
-                  </Panel>
+                  <TabsContent value="payroll" className="mt-0">
+                    <Panel
+                      icon={Wallet}
+                      title="Payroll and payslips"
+                      empty="No payroll items recorded."
+                    >
+                      {(query.data?.payroll as Array<Record<string, unknown>>).map((item) => (
+                        <Row
+                          key={String(item["id"])}
+                          title={String(item["period"])}
+                          detail={`${money(Number(item["net"]), String(item["currency"]))} net · ${String(item["status"])}`}
+                        />
+                      ))}
+                    </Panel>
+                  </TabsContent>
+
+                  <TabsContent value="access" className="mt-0 grid gap-4 xl:grid-cols-2">
+                    <Panel icon={Mail} title="Email accounts" empty="No sending accounts shared.">
+                      {(query.data?.mailboxes as Array<Record<string, unknown>>).map((item) => (
+                        <Row
+                          key={String(item["id"])}
+                          title={String(item["from_email"])}
+                          detail={`${String(item["provider"])} · ${item["can_manage"] ? "can manage" : "send only"}`}
+                        />
+                      ))}
+                    </Panel>
+                    <Panel
+                      icon={KeyRound}
+                      title="Portal account access"
+                      empty="No portal accounts associated with this person."
+                    >
+                      {(query.data?.accounts as Array<Record<string, unknown>>).map((item) => (
+                        <Row
+                          key={String(item["id"])}
+                          title={String(item["portal_name"])}
+                          detail={`${String(item["category"])} · ${String(item["status"])}`}
+                        />
+                      ))}
+                    </Panel>
+                  </TabsContent>
                 </>
               ) : null}
-            </div>
+            </Tabs>
           ) : (
             <div className="rounded-2xl border bg-card p-8 text-center text-sm text-muted-foreground">
               Your role can view the employee directory, but not another employee&apos;s work or

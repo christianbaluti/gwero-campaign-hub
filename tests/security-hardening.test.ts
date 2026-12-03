@@ -21,6 +21,7 @@ test("service URLs reject local targets and unapproved production origins", () =
       trustedServiceUrl("https://api.openai.com/v1", options).origin,
       "https://api.openai.com",
     );
+    assert.equal(trustedServiceUrl("api.openai.com/v1", options).href, "https://api.openai.com/v1");
     assert.equal(
       trustedServiceUrl("https://approved.example/v1", options).origin,
       "https://approved.example",

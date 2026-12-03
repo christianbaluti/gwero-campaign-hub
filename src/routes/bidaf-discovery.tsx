@@ -71,6 +71,20 @@ const kindPath = (kind: string, id: string) =>
         ? `/rfps/${id}`
         : `/rfqs/${id}`;
 
+function showBidafSyncError(error: Error) {
+  if (/rejected the API token|permission to read opportunities/i.test(error.message)) {
+    toast.error("BidAF connection needs attention", {
+      description: "Replace the API token in Settings → Integrations, then pull again.",
+      action: {
+        label: "Open settings",
+        onClick: () => window.location.assign("/settings?tab=integrations"),
+      },
+    });
+    return;
+  }
+  toast.error(error.message);
+}
+
 function BidafDiscoveryPage() {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<BidafReviewStatus>("pending");
@@ -96,7 +110,7 @@ function BidafDiscoveryPage() {
         toast.error("Configure the BidAF connection in Settings first.");
       else toast.info("A BidAF check is already running. Refresh again shortly.");
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: showBidafSyncError,
   });
   const reclassify = useMutation({
     mutationFn: (input: { id: string; kind: BidafOpportunityKind }) =>

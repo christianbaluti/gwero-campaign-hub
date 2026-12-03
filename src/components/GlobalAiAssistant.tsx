@@ -272,12 +272,15 @@ export function GlobalAiAssistant({ userId }: { userId: string }) {
                 </div>
               ) : null}
               {messages.map((message) => (
-                <div key={message.id} className={message.role === "user" ? "ml-8" : "mr-5"}>
+                <div
+                  key={message.id}
+                  className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
+                >
                   <div
                     className={
                       message.role === "user"
-                        ? "rounded-2xl rounded-br-md bg-[#17243d] px-4 py-3 text-white"
-                        : "rounded-2xl rounded-bl-md border border-[#dfe8ed] bg-white px-4 py-3 text-[#33435d] shadow-sm"
+                        ? "max-w-[86%] rounded-2xl rounded-br-md bg-[#17243d] px-4 py-3 text-white shadow-sm"
+                        : "max-w-[92%] rounded-2xl rounded-bl-md border border-[#dfe8ed] bg-white px-4 py-3 text-[#33435d] shadow-sm"
                     }
                   >
                     <MessageText text={message.content} />
@@ -311,7 +314,7 @@ export function GlobalAiAssistant({ userId }: { userId: string }) {
                   }
                 }}
                 placeholder="Ask about a client, RFQ, file or public topic…"
-                className="min-h-20 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
+                className="min-h-16 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
                 disabled={pending}
               />
               <div className="flex items-center justify-between gap-3 px-2 pb-1">
