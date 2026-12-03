@@ -1,16 +1,12 @@
+import { validateContract } from "./input-contract";
+import { decryptMailboxRow } from "./secret-crypto";
+import { deadlineFetch } from "./request-deadline";
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
 import { personalize, htmlToText } from "./personalize";
-import { permissionMiddleware } from "./auth.middleware";
+import { authMiddleware, permissionMiddleware } from "./auth.middleware";
+import { loadOAuthSecret, microsoftMailboxPath } from "./microsoft-mailbox.server";
 
 type Json = Record<string, unknown>;
-
-function appOrigin() {
-  const request = getRequest();
-  const url = new URL(request!.url);
-  const forwarded = url.hostname === "localhost" ? request!.headers.get("x-forwarded-host") : null;
-  return forwarded ? `https://${forwarded}` : url.origin;
-}
 
 async function admin() {
   const { serverDb } = await import("./db.server");
@@ -28,6 +24,7 @@ export async function gatewayFetch(
   path: string,
   init?: RequestInit,
 ): Promise<Response> {
+  secret = decryptMailboxRow(secret);
   let accessToken = secret.oauth_access_token;
   if (!accessToken) throw new Error("Reconnect this OAuth mailbox from Sending accounts.");
   if (
@@ -43,9 +40,11 @@ export async function gatewayFetch(
       google ? "google_oauth_client_secret" : "microsoft_oauth_client_secret",
     );
     if (!clientId || !clientSecret) throw new Error("OAuth server credentials are missing.");
+    const tenantId = google ? null : await getSecret("microsoft_oauth_tenant_id");
+    if (!google && !tenantId) throw new Error("Microsoft OAuth tenant is missing.");
     const tokenUrl = google
       ? "https://oauth2.googleapis.com/token"
-      : "https://login.microsoftonline.com/common/oauth2/v2.0/token";
+      : `https://login.microsoftonline.com/${encodeURIComponent(tenantId!)}/oauth2/v2.0/token`;
     const body = new URLSearchParams({
       client_id: clientId,
       client_secret: clientSecret,
@@ -53,8 +52,11 @@ export async function gatewayFetch(
       grant_type: "refresh_token",
     });
     if (!google)
-      body.set("scope", "openid email profile offline_access User.Read Mail.Read Mail.Send");
-    const refreshed = await fetch(tokenUrl, {
+      body.set(
+        "scope",
+        "openid email profile offline_access User.Read Mail.Read Mail.Send Mail.Read.Shared Mail.Send.Shared OnlineMeetings.ReadWrite",
+      );
+    const refreshed = await deadlineFetch(tokenUrl, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body,
@@ -82,7 +84,14 @@ export async function gatewayFetch(
       : "https://graph.microsoft.com/v1.0";
   const headers = new Headers(init?.headers);
   headers.set("authorization", `Bearer ${accessToken}`);
-  return fetch(`${base}${path}`, { ...init, headers });
+  const absolute = /^https:\/\//i.test(path);
+  if (absolute) {
+    const target = new URL(path);
+    const allowed =
+      (provider === "google" || provider === "gmail") && target.hostname === "meet.googleapis.com";
+    if (!allowed) throw new Error("Unsupported OAuth service endpoint.");
+  }
+  return deadlineFetch(absolute ? path : `${base}${path}`, { ...init, headers });
 }
 
 /* ------------------------------------------------------------------ */
@@ -90,9 +99,14 @@ export async function gatewayFetch(
 /* ------------------------------------------------------------------ */
 
 export const saveMailboxCredentials = createServerFn({ method: "POST" })
-  .middleware([permissionMiddleware("settings.manage")])
-  .validator((data: { mailboxId: string; smtpPassword?: string; imapPassword?: string }) => data)
-  .handler(async ({ data }) => {
+  .middleware([authMiddleware])
+  .validator((data: { mailboxId: string; smtpPassword?: string; imapPassword?: string }) =>
+    validateContract(data, "saveMailboxCredentials"),
+  )
+  .handler(async ({ data, context }) => {
+    const { getPool } = await import("./db.server");
+    const { requireMailboxAccess } = await import("./email-identity.server");
+    await requireMailboxAccess(getPool(), data.mailboxId, context.user, true);
     const db = await admin();
     const patch: Json = { mailbox_id: data.mailboxId, updated_at: new Date().toISOString() };
     if (data.smtpPassword) patch["smtp_password"] = data.smtpPassword;
@@ -105,9 +119,13 @@ export const saveMailboxCredentials = createServerFn({ method: "POST" })
   });
 
 export const testMailbox = createServerFn({ method: "POST" })
-  .middleware([permissionMiddleware("settings.manage")])
-  .validator((data: { mailboxId: string }) => data)
-  .handler(async ({ data }) => {
+  .middleware([authMiddleware])
+  .validator((data: { mailboxId: string }) => validateContract(data, "testMailbox"))
+  .handler(async ({ data, context }) => {
+    const { getPool } = await import("./db.server");
+    const { requireMailboxAccess } = await import("./email-identity.server");
+    const pool = getPool();
+    await requireMailboxAccess(pool, data.mailboxId, context.user, true);
     const db = await admin();
     const { data: mailbox, error } = await db
       .from("mailboxes")
@@ -143,16 +161,12 @@ export const testMailbox = createServerFn({ method: "POST" })
         results.push("Inbox (IMAP) works");
       }
     } else {
-      const { data: secret } = await db
-        .from("mailbox_secrets")
-        .select("*")
-        .eq("mailbox_id", mailbox.id)
-        .maybeSingle();
+      const secret = await loadOAuthSecret(pool, mailbox);
       if (!secret) throw new Error("OAuth credentials not found. Reconnect this account.");
       const path =
         mailbox.provider === "google" || mailbox.provider === "gmail"
           ? "/gmail/v1/users/me/profile"
-          : "/me";
+          : microsoftMailboxPath(mailbox, "/mailFolders/inbox?$select=id,displayName");
       const response = await gatewayFetch(mailbox.provider, secret, path);
       if (!response.ok) throw new Error("Connected account check failed.");
       results.push("OAuth connection works");
@@ -162,6 +176,10 @@ export const testMailbox = createServerFn({ method: "POST" })
       .from("mailboxes")
       .update({ last_status: results.join(" · ") })
       .eq("id", mailbox.id);
+    await pool.execute(
+      "UPDATE secure_document_shares SET mailbox_id = ? WHERE mailbox_id IS NULL AND created_by = ?",
+      [mailbox.id, context.user.id],
+    );
     return { ok: true, message: results.join(" · ") };
   });
 
@@ -190,185 +208,9 @@ function trackHtml(
 
 export const sendCampaign = createServerFn({ method: "POST" })
   .middleware([permissionMiddleware("campaigns.manage")])
-  .validator((data: { campaignId: string }) => data)
-  .handler(async ({ data }) => {
-    const db = await admin();
-    const origin = appOrigin();
-
-    const { data: campaign, error: cErr } = await db
-      .from("campaigns")
-      .select("*")
-      .eq("id", data.campaignId)
-      .single();
-    if (cErr || !campaign) throw new Error("Campaign not found");
-    if (!campaign.mailbox_id) throw new Error("Pick a sending account for this campaign first.");
-
-    const { data: mailbox } = await db
-      .from("mailboxes")
-      .select("*")
-      .eq("id", campaign.mailbox_id)
-      .single();
-    if (!mailbox) throw new Error("Sending account not found");
-
-    const { data: secret } = await db
-      .from("mailbox_secrets")
-      .select("*")
-      .eq("mailbox_id", mailbox.id)
-      .maybeSingle();
-
-    const { data: recipients } = await db
-      .from("campaign_recipients")
-      .select("id, prospect_id, status, prospects(*)")
-      .eq("campaign_id", campaign.id)
-      .in("status", ["pending", "failed"]);
-
-    if (!recipients?.length) throw new Error("No pending recipients in this campaign.");
-
-    // Load attachments once.
-    const attachmentList =
-      (campaign.attachments as unknown as Array<{
-        path: string;
-        name: string;
-        type?: string;
-      }>) ?? [];
-    const attachments = [] as Array<{ filename: string; contentType: string; content: Uint8Array }>;
-    for (const att of attachmentList) {
-      try {
-        const { readAttachment } = await import("./attachments.server");
-        const file = await readAttachment(att.path);
-        attachments.push({
-          filename: att.name,
-          contentType: att.type || "application/octet-stream",
-          content: new Uint8Array(file),
-        });
-      } catch (error) {
-        throw new Error(`Attachment ${att.name} is unavailable: ${String(error)}`);
-      }
-    }
-
-    await db.from("campaigns").update({ status: "sending" }).eq("id", campaign.id);
-
-    const { buildMime } = await import("./mime.server");
-    let sent = 0;
-    let failed = 0;
-
-    for (const recipient of recipients) {
-      const prospect = recipient.prospects as unknown as Parameters<typeof personalize>[1] & {
-        email: string;
-      };
-      try {
-        if (!prospect?.email) throw new Error("Prospect has no email address");
-        const subject = personalize(campaign.subject, prospect);
-        const html = trackHtml(
-          personalize(campaign.body_html, prospect),
-          recipient.id,
-          origin,
-          campaign.track_opens,
-          campaign.track_clicks,
-        );
-        const text = htmlToText(html);
-        const messageId = `<${recipient.id}@gwero-crm>`;
-
-        const raw = buildMime({
-          from: mailbox.from_email,
-          fromName: mailbox.from_name,
-          to: prospect.email,
-          cc: campaign.cc ?? [],
-          subject,
-          html,
-          text,
-          attachments,
-          messageId,
-        });
-
-        if (mailbox.provider === "smtp") {
-          const { smtpSend } = await import("./smtp.server");
-          await smtpSend(
-            {
-              host: mailbox.smtp_host ?? "",
-              port: mailbox.smtp_port ?? 587,
-              secure: mailbox.smtp_secure,
-              username: mailbox.smtp_username ?? "",
-              password: secret?.smtp_password ?? "",
-            },
-            {
-              from: mailbox.from_email,
-              envelopeFrom: mailbox.from_email,
-              to: prospect.email,
-              cc: campaign.cc ?? [],
-              bcc: campaign.bcc ?? [],
-              raw,
-            },
-          );
-        } else if (mailbox.provider === "gmail") {
-          const encoded = Buffer.from(raw, "utf8")
-            .toString("base64")
-            .replace(/\+/g, "-")
-            .replace(/\//g, "_")
-            .replace(/=+$/, "");
-          const res = await gatewayFetch("gmail", secret!, "/gmail/v1/users/me/messages/send", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ raw: encoded }),
-          });
-          if (!res.ok) throw new Error(await res.text());
-        } else {
-          const res = await gatewayFetch("outlook", secret!, "/me/sendMail", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              message: {
-                subject,
-                body: { contentType: "HTML", content: html },
-                toRecipients: [{ emailAddress: { address: prospect.email } }],
-                ccRecipients: (campaign.cc ?? []).map((a: string) => ({
-                  emailAddress: { address: a },
-                })),
-                bccRecipients: (campaign.bcc ?? []).map((a: string) => ({
-                  emailAddress: { address: a },
-                })),
-                attachments: attachments.map((a) => ({
-                  "@odata.type": "#microsoft.graph.fileAttachment",
-                  name: a.filename,
-                  contentType: a.contentType,
-                  contentBytes: Buffer.from(a.content).toString("base64"),
-                })),
-              },
-            }),
-          });
-          if (!res.ok) throw new Error(await res.text());
-        }
-
-        await db
-          .from("campaign_recipients")
-          .update({
-            status: "sent",
-            sent_at: new Date().toISOString(),
-            error: null,
-            message_id: messageId,
-          })
-          .eq("id", recipient.id);
-        await db
-          .from("prospects")
-          .update({ status: "contacted", updated_at: new Date().toISOString() })
-          .eq("id", recipient.prospect_id)
-          .eq("status", "new");
-        sent++;
-      } catch (error) {
-        failed++;
-        await db
-          .from("campaign_recipients")
-          .update({ status: "failed", error: String((error as Error).message).slice(0, 500) })
-          .eq("id", recipient.id);
-      }
-    }
-
-    await db
-      .from("campaigns")
-      .update({ status: "sent", sent_at: new Date().toISOString() })
-      .eq("id", campaign.id);
-
-    return { sent, failed };
+  .validator((data: { campaignId: string }) => validateContract(data, "sendCampaign"))
+  .handler(async () => {
+    throw new Error("Use the approved campaign queue. Legacy bulk sending is disabled.");
   });
 
 /* ------------------------------------------------------------------ */
@@ -431,9 +273,9 @@ export const sendProspectEmail = createServerFn({ method: "POST" })
       body: string;
       bodyHtml?: string;
       attachments?: Array<{ path: string; name: string; type: string; size: number }>;
-    }) => data,
+    }) => validateContract(data, "sendProspectEmail"),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const db = await admin();
     const { data: contact } = await db
       .from("prospect_contacts")
@@ -442,23 +284,31 @@ export const sendProspectEmail = createServerFn({ method: "POST" })
       .eq("prospect_id", data.prospectId)
       .maybeSingle();
     if (!contact?.email) throw new Error("This contact does not have an email address.");
-    const { data: mailbox } = await db
-      .from("mailboxes")
-      .select("*")
-      .eq("id", data.mailboxId)
-      .maybeSingle();
-    if (!mailbox) throw new Error("Choose a configured sending account.");
-    const { data: secret } = await db
+    const { getPool } = await import("./db.server");
+    const { requireMailboxAccess, applyActiveEmailSignature } =
+      await import("./email-identity.server");
+    const mailbox = await requireMailboxAccess(getPool(), data.mailboxId, context.user);
+    const { data: smtpSecret } = await db
       .from("mailbox_secrets")
       .select("*")
       .eq("mailbox_id", mailbox.id)
       .maybeSingle();
+    const secret =
+      mailbox.provider === "smtp" ? smtpSecret : await loadOAuthSecret(getPool(), mailbox as never);
     const subject = data.subject.trim();
     const body = data.body.trim();
     if (!subject || !body) throw new Error("Add both a subject and message.");
-    const html =
+    const unsignedHtml =
       data.bodyHtml?.trim() ||
       `<div style="white-space:pre-wrap">${body.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div>`;
+    const signed = await applyActiveEmailSignature(
+      getPool(),
+      context.user.id,
+      data.mailboxId,
+      unsignedHtml,
+      body,
+    );
+    const html = signed.html;
     const attachmentMeta = data.attachments ?? [];
     const { readAttachment } = await import("./attachments.server");
     const attachments = await Promise.all(
@@ -480,7 +330,7 @@ export const sendProspectEmail = createServerFn({ method: "POST" })
       to: contact.email,
       subject,
       html,
-      text: body,
+      text: signed.text,
       attachments,
       messageId,
     });
@@ -517,23 +367,28 @@ export const sendProspectEmail = createServerFn({ method: "POST" })
       if (!response.ok)
         throw new Error("Gmail could not send this message. Reconnect the mailbox and try again.");
     } else {
-      const response = await gatewayFetch("outlook", secret!, "/me/sendMail", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          message: {
-            subject,
-            body: { contentType: "HTML", content: html },
-            toRecipients: [{ emailAddress: { address: contact.email } }],
-            attachments: attachments.map((attachment) => ({
-              "@odata.type": "#microsoft.graph.fileAttachment",
-              name: attachment.filename,
-              contentType: attachment.contentType,
-              contentBytes: Buffer.from(attachment.content).toString("base64"),
-            })),
-          },
-        }),
-      });
+      const response = await gatewayFetch(
+        "outlook",
+        secret!,
+        microsoftMailboxPath(mailbox as never, "/sendMail"),
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            message: {
+              subject,
+              body: { contentType: "HTML", content: html },
+              toRecipients: [{ emailAddress: { address: contact.email } }],
+              attachments: attachments.map((attachment) => ({
+                "@odata.type": "#microsoft.graph.fileAttachment",
+                name: attachment.filename,
+                contentType: attachment.contentType,
+                contentBytes: Buffer.from(attachment.content).toString("base64"),
+              })),
+            },
+          }),
+        },
+      );
       if (!response.ok)
         throw new Error(
           "Microsoft 365 could not send this message. Reconnect the mailbox and try again.",
@@ -563,9 +418,23 @@ export const sendProspectEmail = createServerFn({ method: "POST" })
 
 export const syncReplies = createServerFn({ method: "POST" })
   .middleware([permissionMiddleware("campaigns.manage")])
-  .handler(async () => {
+  .handler(async ({ context }) => {
     const db = await admin();
-    const { data: mailboxes } = await db.from("mailboxes").select("*");
+    const { getPool } = await import("./db.server");
+    const [mailboxRows] = await getPool().execute(
+      `SELECT m.* FROM mailboxes m
+       JOIN mailbox_access ma ON ma.mailbox_id = m.id
+       WHERE ma.user_id = ? AND ma.can_send = TRUE`,
+      [context.user.id],
+    );
+    const mailboxes = mailboxRows as Array<{
+      id: string;
+      provider: string;
+      imap_host: string | null;
+      imap_port: number | null;
+      imap_username: string | null;
+      smtp_username: string | null;
+    }>;
     if (!mailboxes?.length) return { imported: 0, checked: 0 };
 
     const { data: prospects } = await db.from("prospects").select("id, email");
@@ -596,11 +465,15 @@ export const syncReplies = createServerFn({ method: "POST" })
         attachments: Array<{ name: string; type: string; data: string }>;
       }> = [];
       try {
-        const { data: secret } = await db
+        const { data: smtpSecret } = await db
           .from("mailbox_secrets")
           .select("*")
           .eq("mailbox_id", mailbox.id)
           .maybeSingle();
+        const secret =
+          mailbox.provider === "smtp"
+            ? smtpSecret
+            : await loadOAuthSecret(getPool(), mailbox as never);
         if (mailbox.provider === "smtp") {
           if (!mailbox.imap_host) continue;
           const { imapFetchRecent } = await import("./imap.server");
@@ -684,7 +557,10 @@ export const syncReplies = createServerFn({ method: "POST" })
           const res = await gatewayFetch(
             "outlook",
             secret!,
-            "/me/mailFolders/inbox/messages?$top=50&$select=id,subject,from,body,bodyPreview,receivedDateTime&$expand=attachments($select=name,contentType,size,contentBytes)",
+            microsoftMailboxPath(
+              mailbox as never,
+              "/mailFolders/inbox/messages?$top=50&$select=id,subject,from,body,bodyPreview,receivedDateTime&$expand=attachments($select=name,contentType,size,contentBytes)",
+            ),
           );
           if (!res.ok) throw new Error(await res.text());
           const list = (await res.json()) as {
