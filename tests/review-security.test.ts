@@ -107,6 +107,9 @@ test("slow trickles cannot extend a socket response deadline", async () => {
 test("note page permissions deny unrelated modules and unknown pages", () => {
   assert.equal(mayAccessPage("/hr", ["notes.manage"]), false);
   assert.equal(mayAccessPage("/hr", ["hr.manage"]), true);
+  assert.equal(mayAccessPage("/hr", ["employees.view"]), true);
+  assert.equal(mayAccessPage("/tasks", ["tasks.view"]), true);
+  assert.equal(mayAccessPage("/tasks", ["employees.view"]), false);
   assert.equal(mayAccessPage("/invented", ["notes.manage"]), false);
 });
 test("error capture cannot cross concurrent requests", async () => {

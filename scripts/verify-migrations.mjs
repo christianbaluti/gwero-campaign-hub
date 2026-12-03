@@ -49,6 +49,11 @@ const requiredTables = [
   "finance_journal_lines",
   "finance_transaction_attachments",
   "finance_transaction_payments",
+  "task_assignees",
+  "task_mentions",
+  "task_activity",
+  "organization_positions",
+  "user_invitations",
 ];
 
 const requiredColumns = [
@@ -67,6 +72,10 @@ const requiredColumns = [
   ["finance_transactions", "source_type"],
   ["finance_transactions", "tax_treatment"],
   ["finance_transactions", "payment_status"],
+  ["tasks", "parent_id"],
+  ["tasks", "created_by"],
+  ["employees", "user_id"],
+  ["employees", "manager_employee_id"],
 ];
 
 try {

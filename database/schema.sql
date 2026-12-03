@@ -277,6 +277,14 @@ CREATE TABLE IF NOT EXISTS tasks (
   KEY tasks_entity_idx (entity_type, entity_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS parent_id CHAR(36) NULL;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS assignee_id CHAR(36) NULL;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS created_by CHAR(36) NULL;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS board_order INT NOT NULL DEFAULT 0;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS completed_at DATETIME(3) NULL;
+ALTER TABLE tasks ADD INDEX IF NOT EXISTS tasks_parent_idx (parent_id, board_order);
+ALTER TABLE tasks ADD INDEX IF NOT EXISTS tasks_assignee_idx (assignee_id, status, due_date);
+
 CREATE TABLE IF NOT EXISTS suppliers (
   id CHAR(36) PRIMARY KEY, name VARCHAR(255) NOT NULL, contact_name VARCHAR(255), email VARCHAR(320),
   phone VARCHAR(100), category VARCHAR(120), notes TEXT,
@@ -574,6 +582,11 @@ CREATE TABLE IF NOT EXISTS employees (
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS user_id CHAR(36) NULL;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS manager_employee_id CHAR(36) NULL;
+ALTER TABLE employees ADD UNIQUE INDEX IF NOT EXISTS employees_user_unique (user_id);
+ALTER TABLE employees ADD INDEX IF NOT EXISTS employees_manager_idx (manager_employee_id);
+
 CREATE TABLE IF NOT EXISTS leave_requests (
   id CHAR(36) PRIMARY KEY, employee_id CHAR(36), leave_type VARCHAR(40) NOT NULL DEFAULT 'annual',
   start_date DATE, end_date DATE, days DECIMAL(6,2) NOT NULL DEFAULT 0,
@@ -777,6 +790,54 @@ CREATE TABLE IF NOT EXISTS system_users (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 ALTER TABLE system_users ADD COLUMN IF NOT EXISTS password_hash TEXT NULL;
+
+CREATE TABLE IF NOT EXISTS task_assignees (
+  task_id CHAR(36) NOT NULL, user_id CHAR(36) NOT NULL, assigned_by CHAR(36) NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (task_id, user_id), KEY task_assignees_user (user_id, created_at),
+  CONSTRAINT task_assignees_task_fk FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE,
+  CONSTRAINT task_assignees_user_fk FOREIGN KEY (user_id) REFERENCES system_users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS task_mentions (
+  task_id CHAR(36) NOT NULL, user_id CHAR(36) NOT NULL, mentioned_by CHAR(36) NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (task_id, user_id), KEY task_mentions_user (user_id, created_at),
+  CONSTRAINT task_mentions_task_fk FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE,
+  CONSTRAINT task_mentions_user_fk FOREIGN KEY (user_id) REFERENCES system_users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS task_activity (
+  id CHAR(36) PRIMARY KEY, task_id CHAR(36) NOT NULL, actor_id CHAR(36) NULL,
+  activity_type VARCHAR(40) NOT NULL, body TEXT NULL, metadata_json LONGTEXT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  KEY task_activity_task (task_id, created_at),
+  CONSTRAINT task_activity_task_fk FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE,
+  CONSTRAINT task_activity_actor_fk FOREIGN KEY (actor_id) REFERENCES system_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS organization_positions (
+  id CHAR(36) PRIMARY KEY, title VARCHAR(255) NOT NULL, department VARCHAR(120) NULL,
+  parent_id CHAR(36) NULL, employee_id CHAR(36) NULL, position_order INT NOT NULL DEFAULT 0,
+  notes TEXT NULL, created_by CHAR(36) NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  UNIQUE KEY organization_position_employee (employee_id),
+  KEY organization_position_parent (parent_id, position_order),
+  CONSTRAINT organization_position_parent_fk FOREIGN KEY (parent_id) REFERENCES organization_positions(id) ON DELETE SET NULL,
+  CONSTRAINT organization_position_employee_fk FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE SET NULL,
+  CONSTRAINT organization_position_creator_fk FOREIGN KEY (created_by) REFERENCES system_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS user_invitations (
+  id CHAR(36) PRIMARY KEY, user_id CHAR(36) NOT NULL, employee_id CHAR(36) NULL,
+  token_hash CHAR(64) NOT NULL, expires_at DATETIME(3) NOT NULL, accepted_at DATETIME(3) NULL,
+  invited_by CHAR(36) NOT NULL, created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE KEY user_invitations_token (token_hash), KEY user_invitations_user (user_id, expires_at),
+  CONSTRAINT user_invitations_user_fk FOREIGN KEY (user_id) REFERENCES system_users(id) ON DELETE CASCADE,
+  CONSTRAINT user_invitations_employee_fk FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE SET NULL,
+  CONSTRAINT user_invitations_inviter_fk FOREIGN KEY (invited_by) REFERENCES system_users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS email_signatures (
   id CHAR(36) PRIMARY KEY, mailbox_id CHAR(36) NOT NULL, owner_id CHAR(36) NOT NULL,
@@ -1186,7 +1247,22 @@ INSERT IGNORE INTO permissions (id, permission_key, name, module) VALUES
   (UUID(), 'prospects.convert', 'Convert prospects to clients', 'Prospects'),
   (UUID(), 'campaigns.manage', 'Manage campaigns', 'Campaigns'),
   (UUID(), 'campaigns.approve', 'Approve campaigns for launch', 'Campaigns'),
-  (UUID(), 'clients.manage', 'Manage clients', 'Clients');
+  (UUID(), 'clients.manage', 'Manage clients', 'Clients'),
+  (UUID(), 'tasks.view', 'View assigned and created tasks', 'Tasks'),
+  (UUID(), 'tasks.manage', 'Create, assign and manage all tasks', 'Tasks'),
+  (UUID(), 'employees.view', 'View the employee directory and organogram', 'People'),
+  (UUID(), 'employees.manage', 'Manage employees and positions', 'People'),
+  (UUID(), 'employees.sensitive', 'View employee payroll and private access records', 'People');
+
+INSERT IGNORE INTO role_permissions (id, role_id, permission_id)
+SELECT UUID(), r.id, p.id FROM roles r JOIN permissions oldp ON oldp.permission_key='operations.manage'
+JOIN role_permissions oldrp ON oldrp.role_id=r.id AND oldrp.permission_id=oldp.id
+JOIN permissions p ON p.permission_key IN ('tasks.view','tasks.manage');
+
+INSERT IGNORE INTO role_permissions (id, role_id, permission_id)
+SELECT UUID(), r.id, p.id FROM roles r JOIN permissions oldp ON oldp.permission_key='hr.manage'
+JOIN role_permissions oldrp ON oldrp.role_id=r.id AND oldrp.permission_id=oldp.id
+JOIN permissions p ON p.permission_key IN ('employees.view','employees.manage','employees.sensitive');
 
 INSERT IGNORE INTO role_permissions (id, role_id, permission_id)
 SELECT UUID(), r.id, p.id FROM roles r CROSS JOIN permissions p WHERE r.name = 'Administrator';
