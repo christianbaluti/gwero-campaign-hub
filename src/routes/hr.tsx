@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Mail, Network, Plus, Search, UserRound, UsersRound } from "lucide-react";
 import { toast } from "sonner";
@@ -29,7 +29,7 @@ import {
   saveOrganizationPosition,
 } from "@/lib/employees.functions";
 
-export const Route = createFileRoute("/hr")({ component: HrPage });
+export const Route = createFileRoute("/hr")({ component: HrRoute });
 type Employee = {
   id: string;
   full_name: string;
@@ -69,6 +69,13 @@ const employeeDraft = {
   managerEmployeeId: "",
 };
 const positionDraft = { title: "", department: "", parentId: "", employeeId: "", order: 0 };
+
+function HrRoute() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const normalizedPath = pathname.replace(/\/+$/, "") || "/";
+
+  return normalizedPath === "/hr" ? <HrPage /> : <Outlet />;
+}
 
 function HrPage() {
   const qc = useQueryClient();
