@@ -4,7 +4,7 @@ import {
   campaignTrackingToken,
   validCampaignTrackingToken,
 } from "../src/lib/campaign-tracking-security.ts";
-import { trustedServiceUrl } from "../src/lib/service-url-security.ts";
+import { trustedOpenAiUrl, trustedServiceUrl } from "../src/lib/service-url-security.ts";
 
 test("service URLs reject local targets and unapproved production origins", () => {
   const oldNodeEnv = process.env["NODE_ENV"];
@@ -22,6 +22,8 @@ test("service URLs reject local targets and unapproved production origins", () =
       "https://api.openai.com",
     );
     assert.equal(trustedServiceUrl("api.openai.com/v1", options).href, "https://api.openai.com/v1");
+    assert.equal(trustedOpenAiUrl("https://api.openai.com./v1").href, "https://api.openai.com/v1");
+    assert.equal(trustedOpenAiUrl("api.openai.com/v1").href, "https://api.openai.com/v1");
     assert.equal(
       trustedServiceUrl("https://approved.example/v1", options).origin,
       "https://approved.example",
