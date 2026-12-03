@@ -798,7 +798,8 @@ function AiTab({
           },
         },
       });
-      await saveProviderSecrets({ data: { openai_api_key: form.apiKey } });
+      if (form.apiKey.trim())
+        await saveProviderSecrets({ data: { openai_api_key: form.apiKey.trim() } });
     },
     onSuccess: () => {
       toast.success("AI settings saved.");
