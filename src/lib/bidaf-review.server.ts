@@ -110,7 +110,7 @@ export async function stageBidafOpportunity(connection: PoolConnection, item: Bi
        source_payload, local_kind, local_opportunity_id, first_seen_at, last_seen_at, last_synced_at,
        added_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(3),
-       IF(? = 'added', NOW(3), NULL))
+       IF(?, NOW(3), NULL))
      ON DUPLICATE KEY UPDATE
        suggested_kind = VALUES(suggested_kind), title = VALUES(title), reference = VALUES(reference),
        buyer_external_id = VALUES(buyer_external_id), buyer_name = VALUES(buyer_name),
@@ -157,7 +157,7 @@ export async function stageBidafOpportunity(connection: PoolConnection, item: Bi
       link?.local_opportunity_id || null,
       databaseDate(item.first_seen_at),
       databaseDate(item.last_seen_at),
-      initialStatus,
+      initialStatus === "added",
     ],
   );
   if (!existing) return "created" as const;
