@@ -3,7 +3,7 @@ import { deadlineFetch } from "./request-deadline";
 import { createServerFn } from "@tanstack/react-start";
 import { getSecret, getSecretStatus, setSecret } from "./settings.server";
 import { authMiddleware, permissionMiddleware } from "./auth.middleware";
-import { trustedServiceUrl } from "./service-url-security";
+import { trustedOpenAiUrl, trustedServiceUrl } from "./service-url-security";
 
 const editableSettings = new Set([
   "system_name",
@@ -144,11 +144,7 @@ export const saveSystemSettings = createServerFn({ method: "POST" })
         throw new Error("This setting cannot be changed here.");
       let normalizedValue = setting_value;
       if (setting_key === "ai_base_url" && setting_value) {
-        const url = trustedServiceUrl(String(setting_value), {
-          label: "AI base URL",
-          defaultOrigins: ["https://api.openai.com"],
-          allowedOriginsEnv: "AI_ALLOWED_ORIGINS",
-        });
+        const url = trustedOpenAiUrl(String(setting_value));
         normalizedValue = url.toString().replace(/\/$/, "");
       }
       if (setting_key === "bidaf_origin" && setting_value) {
@@ -229,14 +225,7 @@ export const discoverProspects = createServerFn({ method: "POST" })
       fit_reason: { type: "string" },
       source_urls: { type: "array", items: { type: "string" } },
     };
-    const aiBase = trustedServiceUrl(
-      String(settings["ai_base_url"] || "https://api.openai.com/v1"),
-      {
-        label: "AI base URL",
-        defaultOrigins: ["https://api.openai.com"],
-        allowedOriginsEnv: "AI_ALLOWED_ORIGINS",
-      },
-    );
+    const aiBase = trustedOpenAiUrl(String(settings["ai_base_url"] || "https://api.openai.com/v1"));
     const response = await deadlineFetch(`${aiBase.toString().replace(/\/$/, "")}/responses`, {
       method: "POST",
       redirect: "error",

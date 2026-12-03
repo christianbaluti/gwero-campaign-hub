@@ -10,17 +10,14 @@ function configuredOrigins(name: string) {
     .map((value) => new URL(value).origin);
 }
 
-export function trustedServiceUrl(
-  raw: string,
-  options: { label: string; defaultOrigins: string[]; allowedOriginsEnv: string },
-) {
+function publicHttpsUrl(raw: string, label: string) {
   let url: URL;
   try {
     const value = raw.trim();
     const canonical = /^[a-z][a-z\d+.-]*:\/\//i.test(value) ? value : `https://${value}`;
     url = new URL(canonical);
   } catch {
-    throw new Error(`${options.label} must be a valid HTTPS URL.`);
+    throw new Error(`${label} must be a valid HTTPS URL.`);
   }
   const hostname = url.hostname.toLowerCase().replace(/\.$/, "");
   if (
@@ -32,7 +29,16 @@ export function trustedServiceUrl(
     hostname.endsWith(".localhost") ||
     hostname.endsWith(".local")
   )
-    throw new Error(`${options.label} must use an approved public HTTPS origin.`);
+    throw new Error(`${label} must use an approved public HTTPS origin.`);
+  url.hostname = hostname;
+  return url;
+}
+
+export function trustedServiceUrl(
+  raw: string,
+  options: { label: string; defaultOrigins: string[]; allowedOriginsEnv: string },
+) {
+  const url = publicHttpsUrl(raw, options.label);
 
   const allowed = new Set([
     ...options.defaultOrigins.map((value) => new URL(value).origin),
@@ -42,5 +48,15 @@ export function trustedServiceUrl(
     throw new Error(
       `${options.label} is not approved. Add its exact origin to ${options.allowedOriginsEnv}.`,
     );
+  return url;
+}
+
+export function trustedOpenAiUrl(raw: string) {
+  const url = publicHttpsUrl(raw, "AI base URL");
+  if (url.hostname === "api.openai.com" && !url.port) return url;
+
+  const allowed = new Set(configuredOrigins("AI_ALLOWED_ORIGINS"));
+  if (process.env["NODE_ENV"] === "production" && !allowed.has(url.origin))
+    throw new Error("AI base URL is not approved. Add its exact origin to AI_ALLOWED_ORIGINS.");
   return url;
 }

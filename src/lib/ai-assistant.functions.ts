@@ -7,7 +7,7 @@ import { searchEverywhereServer } from "./global-search.server";
 import { validateContract } from "./input-contract";
 import { mayAccessPage } from "./page-access";
 import { deadlineFetch } from "./request-deadline";
-import { trustedServiceUrl } from "./service-url-security";
+import { trustedOpenAiUrl } from "./service-url-security";
 import { getSecret } from "./settings.server";
 import { readAttachmentRecord } from "./attachments.server";
 import { requireAttachmentAccess } from "./attachment-access.server";
@@ -485,11 +485,7 @@ export const askGweroAssistant = createServerFn({ method: "POST" })
         String(row["setting_value"] || ""),
       ]),
     );
-    const aiBase = trustedServiceUrl(settings["ai_base_url"] || "https://api.openai.com/v1", {
-      label: "AI base URL",
-      defaultOrigins: ["https://api.openai.com"],
-      allowedOriginsEnv: "AI_ALLOWED_ORIGINS",
-    });
+    const aiBase = trustedOpenAiUrl(settings["ai_base_url"] || "https://api.openai.com/v1");
     const endpoint = `${aiBase.toString().replace(/\/$/, "")}/responses`;
     const tools = [
       { type: "web_search", search_context_size: "medium" },
