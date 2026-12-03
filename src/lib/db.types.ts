@@ -359,9 +359,14 @@ export interface Task {
   entity_type: string;
   entity_id: string | null;
   assignee: string | null;
+  assignee_id: string | null;
+  parent_id: string | null;
+  created_by: string | null;
+  board_order: number;
   priority: string;
   status: string;
   due_date: string | null;
+  completed_at: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
@@ -614,6 +619,8 @@ export interface Employee {
   base_salary: number;
   currency: string;
   notes: string | null;
+  user_id: string | null;
+  manager_employee_id: string | null;
   created_at: string;
   updated_at: string;
 }

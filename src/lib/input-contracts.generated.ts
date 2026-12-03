@@ -1,5 +1,12 @@
 // Generated from declared server-function input types. Run npm run contracts:generate after changing an input.
 export const inputContracts = {
+  acceptInvitation: {
+    kind: "object",
+    properties: {
+      password: { contract: { kind: "string" }, optional: false },
+      token: { contract: { kind: "string" }, optional: false },
+    },
+  },
   activateEmailSignature: {
     kind: "object",
     properties: {
@@ -119,6 +126,13 @@ export const inputContracts = {
         optional: false,
       },
       shareId: { contract: { kind: "string" }, optional: false },
+    },
+  },
+  addTaskComment: {
+    kind: "object",
+    properties: {
+      body: { contract: { kind: "string" }, optional: false },
+      taskId: { contract: { kind: "string" }, optional: false },
     },
   },
   applyCostSheetTemplate: {
@@ -677,6 +691,10 @@ export const inputContracts = {
       locationId: { contract: { kind: "string" }, optional: false },
     },
   },
+  deleteOrganizationPosition: {
+    kind: "object",
+    properties: { id: { contract: { kind: "string" }, optional: false } },
+  },
   deleteProspectContact: {
     kind: "object",
     properties: {
@@ -693,6 +711,10 @@ export const inputContracts = {
     properties: { commentId: { contract: { kind: "string" }, optional: false } },
   },
   deleteSystemUser: {
+    kind: "object",
+    properties: { id: { contract: { kind: "string" }, optional: false } },
+  },
+  deleteTask: {
     kind: "object",
     properties: { id: { contract: { kind: "string" }, optional: false } },
   },
@@ -755,6 +777,10 @@ export const inputContracts = {
     kind: "object",
     properties: { costSheetId: { contract: { kind: "string" }, optional: false } },
   },
+  getEmployeeWorkspace: {
+    kind: "object",
+    properties: { id: { contract: { kind: "string" }, optional: false } },
+  },
   getFinanceWorkspace: {
     choices: [
       {
@@ -767,6 +793,10 @@ export const inputContracts = {
       { kind: "undefined" },
     ],
     kind: "union",
+  },
+  getInvitation: {
+    kind: "object",
+    properties: { token: { contract: { kind: "string" }, optional: false } },
   },
   getMeeting: {
     kind: "object",
@@ -793,6 +823,10 @@ export const inputContracts = {
   getStickyNotes: {
     kind: "object",
     properties: { pageKey: { contract: { kind: "string" }, optional: false } },
+  },
+  getTaskActivity: {
+    kind: "object",
+    properties: { taskId: { contract: { kind: "string" }, optional: false } },
   },
   importProspectContacts: {
     kind: "object",
@@ -822,6 +856,13 @@ export const inputContracts = {
         optional: false,
       },
       sourceFile: { contract: { kind: "string" }, optional: true },
+    },
+  },
+  inviteEmployeeUser: {
+    kind: "object",
+    properties: {
+      employeeId: { contract: { kind: "string" }, optional: false },
+      roleId: { contract: { kind: "string" }, optional: false },
     },
   },
   linkCostSheet: {
@@ -952,6 +993,14 @@ export const inputContracts = {
         },
         optional: false,
       },
+    },
+  },
+  moveTask: {
+    kind: "object",
+    properties: {
+      boardOrder: { contract: { kind: "number" }, optional: false },
+      id: { contract: { kind: "string" }, optional: false },
+      status: { contract: { kind: "string" }, optional: false },
     },
   },
   openSecureShare: {
@@ -1234,6 +1283,28 @@ export const inputContracts = {
       type: { contract: { kind: "string" }, optional: false },
     },
   },
+  saveEmployee: {
+    kind: "object",
+    properties: {
+      department: { contract: { kind: "string" }, optional: true },
+      email: { contract: { kind: "string" }, optional: true },
+      employeeNumber: { contract: { kind: "string" }, optional: true },
+      employmentType: { contract: { kind: "string" }, optional: false },
+      fullName: { contract: { kind: "string" }, optional: false },
+      id: { contract: { kind: "string" }, optional: true },
+      jobTitle: { contract: { kind: "string" }, optional: true },
+      managerEmployeeId: {
+        contract: { choices: [{ kind: "null" }, { kind: "string" }], kind: "union" },
+        optional: true,
+      },
+      phone: { contract: { kind: "string" }, optional: true },
+      startDate: {
+        contract: { choices: [{ kind: "null" }, { kind: "string" }], kind: "union" },
+        optional: true,
+      },
+      status: { contract: { kind: "string" }, optional: false },
+    },
+  },
   saveFinanceTransaction: {
     kind: "object",
     properties: {
@@ -1366,6 +1437,23 @@ export const inputContracts = {
     },
   },
   saveOrganizationLocation: { kind: "json" },
+  saveOrganizationPosition: {
+    kind: "object",
+    properties: {
+      department: { contract: { kind: "string" }, optional: true },
+      employeeId: {
+        contract: { choices: [{ kind: "null" }, { kind: "string" }], kind: "union" },
+        optional: true,
+      },
+      id: { contract: { kind: "string" }, optional: true },
+      order: { contract: { kind: "number" }, optional: true },
+      parentId: {
+        contract: { choices: [{ kind: "null" }, { kind: "string" }], kind: "union" },
+        optional: true,
+      },
+      title: { contract: { kind: "string" }, optional: false },
+    },
+  },
   savePortalAccount: {
     kind: "object",
     properties: {
@@ -1485,6 +1573,31 @@ export const inputContracts = {
         optional: false,
       },
       status: { contract: { kind: "string" }, optional: false },
+    },
+  },
+  saveTask: {
+    kind: "object",
+    properties: {
+      assigneeIds: { contract: { item: { kind: "string" }, kind: "array" }, optional: false },
+      dueDate: {
+        contract: { choices: [{ kind: "null" }, { kind: "string" }], kind: "union" },
+        optional: true,
+      },
+      entityId: {
+        contract: { choices: [{ kind: "null" }, { kind: "string" }], kind: "union" },
+        optional: true,
+      },
+      entityType: { contract: { kind: "string" }, optional: true },
+      id: { contract: { kind: "string" }, optional: true },
+      mentionIds: { contract: { item: { kind: "string" }, kind: "array" }, optional: true },
+      notes: { contract: { kind: "string" }, optional: true },
+      parentId: {
+        contract: { choices: [{ kind: "null" }, { kind: "string" }], kind: "union" },
+        optional: true,
+      },
+      priority: { contract: { kind: "string" }, optional: false },
+      status: { contract: { kind: "string" }, optional: false },
+      title: { contract: { kind: "string" }, optional: false },
     },
   },
   saveVendor: {

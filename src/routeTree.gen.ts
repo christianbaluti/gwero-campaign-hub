@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AcceptInviteRouteImport } from './routes/accept-invite'
 import { Route as AccountsRouteImport } from './routes/accounts'
 import { Route as AgreementsRouteImport } from './routes/agreements'
 import { Route as BidafDiscoveryRouteImport } from './routes/bidaf-discovery'
@@ -44,6 +45,7 @@ import { Route as CampaignsIndexRouteImport } from './routes/campaigns.index'
 import { Route as CampaignsIdRouteImport } from './routes/campaigns.$id'
 import { Route as ClientsIdRouteImport } from './routes/clients.$id'
 import { Route as CostSheetsIdRouteImport } from './routes/cost-sheets.$id'
+import { Route as HrIdRouteImport } from './routes/hr.$id'
 import { Route as MeetingsIndexRouteImport } from './routes/meetings.index'
 import { Route as MeetingsIdRouteImport } from './routes/meetings.$id'
 import { Route as PrequalificationsIdRouteImport } from './routes/prequalifications.$id'
@@ -69,6 +71,11 @@ import { Route as ProspectsIdContactsContactIdRouteImport } from './routes/prosp
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AcceptInviteRoute = AcceptInviteRouteImport.update({
+  id: '/accept-invite',
+  path: '/accept-invite',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountsRoute = AccountsRouteImport.update({
@@ -241,6 +248,11 @@ const CostSheetsIdRoute = CostSheetsIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => CostSheetsRoute,
 } as any)
+const HrIdRoute = HrIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => HrRoute,
+} as any)
 const MeetingsIndexRoute = MeetingsIndexRouteImport.update({
   id: '/meetings/',
   path: '/meetings/',
@@ -353,6 +365,7 @@ const ProspectsIdContactsContactIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/accept-invite': typeof AcceptInviteRoute
   '/accounts': typeof AccountsRoute
   '/agreements': typeof AgreementsRoute
   '/bidaf-discovery': typeof BidafDiscoveryRoute
@@ -363,7 +376,7 @@ export interface FileRoutesByFullPath {
   '/document-tools': typeof DocumentToolsRoute
   '/documents': typeof DocumentsRoute
   '/finance': typeof FinanceRoute
-  '/hr': typeof HrRoute
+  '/hr': typeof HrRouteWithChildren
   '/inbox': typeof InboxRoute
   '/jobs': typeof JobsRoute
   '/login': typeof LoginRoute
@@ -386,6 +399,7 @@ export interface FileRoutesByFullPath {
   '/campaigns/$id': typeof CampaignsIdRoute
   '/clients/$id': typeof ClientsIdRoute
   '/cost-sheets/$id': typeof CostSheetsIdRoute
+  '/hr/$id': typeof HrIdRoute
   '/meetings/$id': typeof MeetingsIdRoute
   '/prequalifications/$id': typeof PrequalificationsIdRoute
   '/prospects/$id': typeof ProspectsIdRouteWithChildren
@@ -411,6 +425,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/accept-invite': typeof AcceptInviteRoute
   '/accounts': typeof AccountsRoute
   '/agreements': typeof AgreementsRoute
   '/bidaf-discovery': typeof BidafDiscoveryRoute
@@ -421,7 +436,7 @@ export interface FileRoutesByTo {
   '/document-tools': typeof DocumentToolsRoute
   '/documents': typeof DocumentsRoute
   '/finance': typeof FinanceRoute
-  '/hr': typeof HrRoute
+  '/hr': typeof HrRouteWithChildren
   '/inbox': typeof InboxRoute
   '/jobs': typeof JobsRoute
   '/login': typeof LoginRoute
@@ -444,6 +459,7 @@ export interface FileRoutesByTo {
   '/campaigns/$id': typeof CampaignsIdRoute
   '/clients/$id': typeof ClientsIdRoute
   '/cost-sheets/$id': typeof CostSheetsIdRoute
+  '/hr/$id': typeof HrIdRoute
   '/meetings/$id': typeof MeetingsIdRoute
   '/prequalifications/$id': typeof PrequalificationsIdRoute
   '/prospects/$id': typeof ProspectsIdRouteWithChildren
@@ -470,6 +486,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/accept-invite': typeof AcceptInviteRoute
   '/accounts': typeof AccountsRoute
   '/agreements': typeof AgreementsRoute
   '/bidaf-discovery': typeof BidafDiscoveryRoute
@@ -480,7 +497,7 @@ export interface FileRoutesById {
   '/document-tools': typeof DocumentToolsRoute
   '/documents': typeof DocumentsRoute
   '/finance': typeof FinanceRoute
-  '/hr': typeof HrRoute
+  '/hr': typeof HrRouteWithChildren
   '/inbox': typeof InboxRoute
   '/jobs': typeof JobsRoute
   '/login': typeof LoginRoute
@@ -503,6 +520,7 @@ export interface FileRoutesById {
   '/campaigns/$id': typeof CampaignsIdRoute
   '/clients/$id': typeof ClientsIdRoute
   '/cost-sheets/$id': typeof CostSheetsIdRoute
+  '/hr/$id': typeof HrIdRoute
   '/meetings/$id': typeof MeetingsIdRoute
   '/prequalifications/$id': typeof PrequalificationsIdRoute
   '/prospects/$id': typeof ProspectsIdRouteWithChildren
@@ -530,6 +548,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/accept-invite'
     | '/accounts'
     | '/agreements'
     | '/bidaf-discovery'
@@ -563,6 +582,7 @@ export interface FileRouteTypes {
     | '/campaigns/$id'
     | '/clients/$id'
     | '/cost-sheets/$id'
+    | '/hr/$id'
     | '/meetings/$id'
     | '/prequalifications/$id'
     | '/prospects/$id'
@@ -588,6 +608,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/accept-invite'
     | '/accounts'
     | '/agreements'
     | '/bidaf-discovery'
@@ -621,6 +642,7 @@ export interface FileRouteTypes {
     | '/campaigns/$id'
     | '/clients/$id'
     | '/cost-sheets/$id'
+    | '/hr/$id'
     | '/meetings/$id'
     | '/prequalifications/$id'
     | '/prospects/$id'
@@ -646,6 +668,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/accept-invite'
     | '/accounts'
     | '/agreements'
     | '/bidaf-discovery'
@@ -679,6 +702,7 @@ export interface FileRouteTypes {
     | '/campaigns/$id'
     | '/clients/$id'
     | '/cost-sheets/$id'
+    | '/hr/$id'
     | '/meetings/$id'
     | '/prequalifications/$id'
     | '/prospects/$id'
@@ -705,6 +729,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AcceptInviteRoute: typeof AcceptInviteRoute
   AccountsRoute: typeof AccountsRoute
   AgreementsRoute: typeof AgreementsRoute
   BidafDiscoveryRoute: typeof BidafDiscoveryRoute
@@ -715,7 +740,7 @@ export interface RootRouteChildren {
   DocumentToolsRoute: typeof DocumentToolsRoute
   DocumentsRoute: typeof DocumentsRoute
   FinanceRoute: typeof FinanceRoute
-  HrRoute: typeof HrRoute
+  HrRoute: typeof HrRouteWithChildren
   InboxRoute: typeof InboxRoute
   JobsRoute: typeof JobsRoute
   LoginRoute: typeof LoginRoute
@@ -760,6 +785,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/accept-invite': {
+      id: '/accept-invite'
+      path: '/accept-invite'
+      fullPath: '/accept-invite'
+      preLoaderRoute: typeof AcceptInviteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/accounts': {
@@ -1000,6 +1032,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CostSheetsIdRouteImport
       parentRoute: typeof CostSheetsRoute
     }
+    '/hr/$id': {
+      id: '/hr/$id'
+      path: '/$id'
+      fullPath: '/hr/$id'
+      preLoaderRoute: typeof HrIdRouteImport
+      parentRoute: typeof HrRoute
+    }
     '/meetings/': {
       id: '/meetings/'
       path: '/meetings'
@@ -1183,6 +1222,16 @@ const CostSheetsRouteWithChildren = CostSheetsRoute._addFileChildren(
   CostSheetsRouteChildren,
 )
 
+interface HrRouteChildren {
+  HrIdRoute: typeof HrIdRoute
+}
+
+const HrRouteChildren: HrRouteChildren = {
+  HrIdRoute: HrIdRoute,
+}
+
+const HrRouteWithChildren = HrRoute._addFileChildren(HrRouteChildren)
+
 interface PrequalificationsRouteChildren {
   PrequalificationsIdRoute: typeof PrequalificationsIdRoute
 }
@@ -1252,6 +1301,7 @@ const RfqsRouteWithChildren = RfqsRoute._addFileChildren(RfqsRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AcceptInviteRoute: AcceptInviteRoute,
   AccountsRoute: AccountsRoute,
   AgreementsRoute: AgreementsRoute,
   BidafDiscoveryRoute: BidafDiscoveryRoute,
@@ -1262,7 +1312,7 @@ const rootRouteChildren: RootRouteChildren = {
   DocumentToolsRoute: DocumentToolsRoute,
   DocumentsRoute: DocumentsRoute,
   FinanceRoute: FinanceRoute,
-  HrRoute: HrRoute,
+  HrRoute: HrRouteWithChildren,
   InboxRoute: InboxRoute,
   JobsRoute: JobsRoute,
   LoginRoute: LoginRoute,

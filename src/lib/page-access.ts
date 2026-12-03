@@ -1,4 +1,4 @@
-export const pagePermissions: Readonly<Record<string, string>> = {
+export const pagePermissions: Readonly<Record<string, string | readonly string[]>> = {
   clients: "clients.manage",
   prospects: "prospects.view",
   campaigns: "campaigns.manage",
@@ -14,11 +14,11 @@ export const pagePermissions: Readonly<Record<string, string>> = {
   procurement: "procurement.manage",
   projects: "operations.manage",
   jobs: "operations.manage",
-  tasks: "operations.manage",
+  tasks: ["tasks.view", "tasks.manage", "operations.manage"],
   deals: "operations.manage",
   agreements: "operations.manage",
   marketing: "operations.manage",
-  hr: "hr.manage",
+  hr: ["employees.view", "employees.manage", "hr.manage"],
   recruitment: "hr.manage",
   payroll: "finance.manage",
   finance: "finance.manage",
@@ -32,5 +32,10 @@ export function mayAccessPage(path: string, permissions: readonly string[]): boo
   const root = path.split("?")[0]!.split("/").filter(Boolean)[0] || "";
   if (root === "" || root === "settings") return true;
   const permission = pagePermissions[root];
-  return Boolean(permission && permissions.includes(permission));
+  return Boolean(
+    permission &&
+    (typeof permission === "string"
+      ? permissions.includes(permission)
+      : permission.some((item) => permissions.includes(item))),
+  );
 }
